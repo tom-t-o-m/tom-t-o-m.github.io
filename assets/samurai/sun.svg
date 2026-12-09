@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+<filter id="edge" x="-10%" y="-10%" width="120%" height="120%">
+ <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="4" seed="3" result="n"/>
+ <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G" result="d"/>
+ <feTurbulence type="fractalNoise" baseFrequency="0.012 0.5" numOctaves="3" seed="11" result="s"/>
+ <feColorMatrix in="s" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 2.9" result="sm"/>
+ <feComposite in="d" in2="sm" operator="in"/>
+</filter>
+<filter id="spl"><feTurbulence type="fractalNoise" baseFrequency="0.3" seed="2"/><feDisplacementMap in="SourceGraphic" scale="2.5"/></filter>
+<filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="4" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G"/></filter>
+<g transform="rotate(-24 120 120)"><circle cx="120" cy="120" r="97" fill="#E0281E" filter="url(#edge)" opacity="0.9"/></g>
+<circle cx="121" cy="119" r="86" fill="#E0281E" filter="url(#soft)"/>
+<g filter="url(#spl)"><circle cx="215.7" cy="117.0" r="2.8600000000000003" fill="#E0281E"/><circle cx="155.5" cy="34.4" r="3.9000000000000004" fill="#141414"/><circle cx="83.5" cy="6.2" r="1.2" fill="#E0281E"/><circle cx="190.4" cy="217.3" r="0.8" fill="#E0281E"/><circle cx="187.2" cy="55.8" r="5.460000000000001" fill="#141414"/><circle cx="89.7" cy="25.8" r="2.08" fill="#E0281E"/><circle cx="147.0" cy="-3.7" r="1.6" fill="#E0281E"/><circle cx="8.0" cy="150.8" r="3" fill="#E0281E"/><circle cx="221.9" cy="125.9" r="3.9000000000000004" fill="#141414"/><circle cx="93.9" cy="20.9" r="5.460000000000001" fill="#141414"/><circle cx="127.0" cy="9.9" r="2.2" fill="#E0281E"/><circle cx="220.6" cy="160.0" r="1.2" fill="#E0281E"/><circle cx="100.0" cy="28.6" r="1.04" fill="#E0281E"/><circle cx="224.6" cy="83.7" r="4.2" fill="#E0281E"/><circle cx="208.4" cy="212.4" r="1.2" fill="#E0281E"/><circle cx="182.7" cy="23.8" r="2.2" fill="#E0281E"/><circle cx="193.0" cy="213.8" r="1.6" fill="#E0281E"/><circle cx="218.2" cy="87.0" r="1.04" fill="#141414"/><circle cx="228.1" cy="152.8" r="1.2" fill="#E0281E"/><circle cx="189.3" cy="44.5" r="1.04" fill="#E0281E"/><circle cx="8.1" cy="66.0" r="1.6" fill="#141414"/><circle cx="194.9" cy="65.5" r="2.08" fill="#E0281E"/><circle cx="209.5" cy="47.0" r="3" fill="#E0281E"/><circle cx="153.4" cy="10.7" r="2.2" fill="#E0281E"/><circle cx="233.2" cy="129.0" r="1.2" fill="#E0281E"/><circle cx="97.7" cy="29.1" r="1.56" fill="#E0281E"/></g>
+</svg>

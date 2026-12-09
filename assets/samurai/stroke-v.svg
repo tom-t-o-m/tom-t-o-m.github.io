@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 600" preserveAspectRatio="none">
+<filter id="f" x="-40%" y="-2%" width="180%" height="104%"><feTurbulence type="fractalNoise" baseFrequency="0.9 0.01" numOctaves="2" seed="4" result="n"/>
+<feColorMatrix in="n" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.8 2.3" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter>
+<path d="M8,2 C11,2 12,6 11.6,12 C11,150 10.8,300 9.6,450 C9.2,520 8.4,570 7,598 C5.4,560 4.6,500 4.2,440 C3.4,300 3,150 2.6,14 C2.4,6 4,2 8,2 Z" fill="#141414" filter="url(#f)"/>
+</svg>

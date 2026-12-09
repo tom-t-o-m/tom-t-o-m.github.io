@@ -1,0 +1,29 @@
+PUTTING MY TRACKER ON YOUR PHONE
+================================
+Everything here is free. No card needed.
+
+WHERE IT LIVES
+  The app is hosted free on GitHub Pages at:
+    https://tom-t-o-m.github.io
+  (project name on GitHub: tom-t-o-m.github.io)
+  Your data is NOT on GitHub. It only ever lives on your own phone.
+
+GETTING UPDATES ONTO YOUR PHONE
+  1. Unzip the new my-tracker.zip and open the my-tracker folder.
+  2. On github.com, open the tom-t-o-m.github.io project > "Add file" > "Upload files".
+  3. Select EVERYTHING inside the my-tracker folder (Ctrl+A) and drag it in.
+     (Drag the contents, not the folder itself.)
+  4. Press "Commit changes". After a minute or two the app picks up the new
+     version the next time you open it. No need to reinstall.
+
+THE ANDROID APP
+  Built free on pwabuilder.com from https://tom-t-o-m.github.io
+  Keep signing.keystore and signing-key-info.txt safe - only needed if you
+  ever rebuild the app.
+
+BACKUPS
+  Phone and computer don't sync. Tap More > Save data now and then and keep
+  the file somewhere safe. More > Restore backup brings it back.
+
+FILES YOU CAN IGNORE
+  .nojekyll and _config.yml just tell GitHub to serve the app exactly as it is.

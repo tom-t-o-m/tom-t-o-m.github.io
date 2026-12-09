@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05080D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Tracker">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>My Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Special+Elite&family=Old+Standard+TT:wght@400;700&family=Oswald:wght@500;600;700&family=Cabin:ital,wght@0,500;0,600;0,700;1,400;1,500&family=Rock+Salt&family=Stardos+Stencil:wght@700&family=Yuji+Syuku&family=Shippori+Mincho:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script>
+  // Put the saved theme on straight away, so the page doesn't flash the wrong colours while loading.
+  try {
+    var t = (JSON.parse(localStorage.getItem('myTracker.data.v1') || '{}').settings || {}).theme;
+    if (t && t !== 'futuristic') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+</script>
+</head>
+<body>
+<div class="app">
+
+  <nav class="sidebar" aria-label="Sections">
+    <div class="brand">My Tracker</div>
+    <div class="nav-links">
+      <a href="#tracker" data-view="tracker" class="nav-link">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <span class="nav-long">Tracker</span><span class="nav-short">Tracker</span></a>
+      <a href="#food" data-view="food" class="nav-link">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 3-3 6s1 4 3 4v8"/></svg>
+        <span class="nav-long">Food diary</span><span class="nav-short">Food</span></a>
+      <a href="#workouts" data-view="workouts" class="nav-link">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9v6M6 7v10M18 7v10M21 9v6M6 12h12"/></svg>
+        <span class="nav-long">Workouts</span><span class="nav-short">Gym</span></a>
+      <a href="#weight" data-view="weight" class="nav-link">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17l5-5 4 3 8-8M15 7h5v5"/></svg>
+        <span class="nav-long">Bodyweight</span><span class="nav-short">Weight</span></a>
+      <a href="#measure" data-view="measure" class="nav-link">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4M13.5 8v3M17 8v4"/></svg>
+        <span class="nav-long">Measurements</span><span class="nav-short">Body</span></a>
+      <a href="#shopping" data-view="shopping" class="nav-link">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7h-9a2 2 0 0 1-2-1.7L4 7z"/><path d="M9 10V6a3 3 0 0 1 6 0v4"/></svg>
+        <span class="nav-long">Shopping</span><span class="nav-short">Shop</span></a>
+      <button type="button" class="nav-link nav-more" id="moreBtn" aria-expanded="false" aria-controls="moreSheet">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>
+        <span class="nav-short">More</span></button>
+    </div>
+    <div class="more-sheet" id="moreSheet">
+
+    <div class="settings">
+      <button type="button" class="settings-btn" id="settingsBtn" aria-expanded="false" aria-controls="settingsPanel">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        Settings</button>
+      <div class="settings-panel" id="settingsPanel" hidden>
+        <div class="size-control">
+          <div class="backup-title" id="themeLabel">Theme</div>
+          <div class="toggle" role="group" aria-labelledby="themeLabel">
+            <button type="button" class="toggle-btn" data-theme-pick="futuristic">Futuristic</button>
+            <button type="button" class="toggle-btn" data-theme-pick="samurai">Samurai</button>
+          </div>
+        </div>
+        <div class="size-control display-size">
+          <div class="backup-title" id="sizeLabel">Display size</div>
+          <div class="toggle" role="group" aria-labelledby="sizeLabel">
+            <button type="button" class="toggle-btn" data-scale="0.7">Small</button>
+            <button type="button" class="toggle-btn" data-scale="0.85">Medium</button>
+            <button type="button" class="toggle-btn" data-scale="1">Large</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="backup">
+      <div class="backup-title">Backup</div>
+      <p class="backup-note">Your data lives in this browser. “Save data” puts a copy in your Downloads folder, so do it now and then.</p>
+      <button type="button" class="btn-save" id="exportBtn">Save data</button>
+      <label class="btn-ghost file-btn">Restore backup<input type="file" id="importInput" accept="application/json,.json"></label>
+    </div>
+    <div class="install-check" id="installCheck">
+      <div class="backup-title">Install check</div>
+      <button type="button" class="btn-primary" id="installBtn" hidden>Install app</button>
+      <ul class="install-list" id="installList"></ul>
+    </div>
+    </div>
+  </nav>
+
+  <main class="main">
+    <div id="storageWarning" class="warning" hidden>
+      This browser is blocking storage, so nothing you enter will be kept after you close the page. Try opening the file in Chrome, Edge or Firefox in a normal (not private) window.
+    </div>
+
+    <section id="view-food" class="view" hidden></section>
+    <section id="view-tracker" class="view" hidden></section>
+    <section id="view-shopping" class="view" hidden></section>
+    <section id="view-workouts" class="view" hidden></section>
+    <section id="view-weight" class="view" hidden></section>
+    <section id="view-measure" class="view" hidden></section>
+  </main>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/store.js"></script>
+<script src="js/foods.js"></script>
+<script src="js/rationbook.js"></script>
+<script src="js/food.js"></script>
+<script src="js/shopping.js"></script>
+<script src="js/tracker.js"></script>
+<script src="js/weight.js"></script>
+<script src="js/measure.js"></script>
+<script src="js/body.js"></script>
+<script src="js/workouts.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
