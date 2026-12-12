@@ -575,7 +575,7 @@ const WorkoutsPage = (() => {
     const item = ([n, [m, h]], cardio) => `<li data-hover="ex:${U.esc(n)}">
         <span class="muscle-ex"><span class="hist-ex">${U.esc(n)}</span>
           <span class="faint" style="font-size:12px">${cardio ? 'Cardio' : U.esc(m.map(label).join(', '))}${h.length ? ' · also ' + U.esc(h.map(label).join(', ')) : ''}</span></span>
-        <button type="button" class="btn-ghost small-add" data-act="add-named" data-name="${U.esc(n)}" data-kind="${cardio ? 'cardio' : 'strength'}" aria-label="Add ${U.esc(n)} to your workout">+ Add</button>
+        ${live() ? `<button type="button" class="btn-ghost small-add" data-act="add-named" data-name="${U.esc(n)}" data-kind="${cardio ? 'cardio' : 'strength'}" aria-label="Add ${U.esc(n)} to your workout">+ Add</button>` : ''}
       </li>`;
 
     $('#wo-list-head').innerHTML = k
@@ -667,6 +667,8 @@ const WorkoutsPage = (() => {
         <div class="sets">${sets}<button type="button" class="add-set" data-act="add-set" data-i="${i}">+ Set</button></div></div>`;
     }).join('');
 
+    // There's no separate "Log a workout" form any more: this box only appears when you edit a past workout.
+    $('#wo-log').hidden = !!live() || !d.editingId;
     $('#wo-log').dataset.hover = 'draft';
     $('#wo-log').classList.toggle('editing', !!d.editingId);
     $('#wo-log').innerHTML = `
@@ -811,9 +813,9 @@ const WorkoutsPage = (() => {
       const s = statsOf(w.items);
       return `<div class="hist-wrap" data-hover="${U.esc(w.id)}">
         <div class="hist-tools">
-          <button type="button" class="tool-btn" data-act="copy" data-id="${U.esc(w.id)}" aria-label="Copy this workout">
-            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
-            <span class="tool-tip" aria-hidden="true">Copy this workout</span>
+          <button type="button" class="tool-btn" data-act="copy" data-id="${U.esc(w.id)}" aria-label="Do this workout again (starts it live)">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+            <span class="tool-tip" aria-hidden="true">Do this workout again</span>
           </button>
           <button type="button" class="tool-btn" data-act="edit" data-id="${U.esc(w.id)}" aria-label="Edit this workout">
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>
@@ -891,14 +893,10 @@ const WorkoutsPage = (() => {
         state.added = btn.dataset.name;
         Store.save(); drawLog(); drawModel(); drawExerciseList(); return;
       case 'copy': {
+        // Do this workout again: starts a live workout with the same exercises and number of sets.
         const w = findWorkout(btn.dataset.id);
-        if (!w) return;
-        Store.data.workoutDraft = {
-          name: w.name, date: U.today(), copiedFrom: `${w.name || 'Workout'} (${U.niceDate(w.date)})`,
-          items: JSON.parse(JSON.stringify(w.items))
-        };
-        Store.save(); drawLog(); drawModel();
-        $('#wo-log').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!w || live()) return;
+        startLive({ id: null, name: w.name || '', items: w.items.map((it) => ({ name: it.name, sets: it.kind === 'cardio' ? 1 : it.sets.length })) });
         return;
       }
       case 'edit': {
@@ -1225,6 +1223,7 @@ const WorkoutsPage = (() => {
   function refreshLive() {
     drawLive();
     drawModel();
+    drawExerciseList();
     updateBars();
     syncTimers();
   }
@@ -1235,7 +1234,9 @@ const WorkoutsPage = (() => {
     if (!box) return;
     const w = live();
     document.documentElement.classList.toggle('live-on', !!w);
-    ['#wo-log', '#wo-prog-fold', '#wo-hist-fold'].forEach((s) => { const el = root.querySelector(s); if (el) el.hidden = !!w; });
+    ['#wo-prog-fold', '#wo-hist-fold'].forEach((s) => { const el = root.querySelector(s); if (el) el.hidden = !!w; });
+    const log = root.querySelector('#wo-log');
+    if (log) log.hidden = !!w || !draft().editingId;
     box.classList.toggle('live-active', !!w);
     box.innerHTML = w ? liveHtml(w) : (lv.editing ? routineEditorHtml() : startHtml());
   }

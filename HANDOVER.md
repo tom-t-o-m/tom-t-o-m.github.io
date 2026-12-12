@@ -30,7 +30,7 @@ Attach `my-tracker.zip` (the latest app) together with this file, and start with
   - Untick notification and location delegation.
   - Then install over the top of the old app.
 
-## Current state (version 33)
+## Current state (version 34)
 - Name: Ministry of Gains ("MoG"). Logo: the "HUD seal" (cyan ring, amber "Dept. of Progress", dumbbell). Icon files are in `icons/`.
 - Workouts page:
   - Front view = my AI figure image (`assets/model/figure-front.jpg`) with traced muscle outlines (`PHOTO_FRONT` + `photoFront()` in `js/body.js`). Muscle keys: traps, delts, chest, biceps, triceps, forearms, abs, obliques, quads, calves.
