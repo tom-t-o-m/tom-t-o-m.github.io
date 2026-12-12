@@ -107,9 +107,11 @@ button { font: inherit; }
   display: flex; flex-direction: column; gap: 28px;
 }
 .brand {
-  font-family: var(--display); font-size: 18px; font-weight: 700;
-  letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-hi); padding: 0 10px;
+  display: flex; align-items: center; gap: 12px;
+  font-family: var(--display); font-size: 15px; font-weight: 700; line-height: 1.15;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-hi); padding: 0 10px;
 }
+.brand-seal { flex: none; width: 44px; height: 44px; filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.35)); }
 .nav-links { display: flex; flex-direction: column; gap: 6px; }
 .nav-link {
   display: flex; align-items: center; gap: 12px;
@@ -176,6 +178,10 @@ input::placeholder { color: var(--dim); }
   background: var(--panel-solid); color: var(--text); font-size: 18px; cursor: pointer;
 }
 .icon-btn:hover { border-color: var(--accent); }
+.icon-btn:disabled { opacity: 0.3; cursor: default; border-color: var(--line); }
+.cal-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cal-month { min-width: 150px; text-align: center; font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-hi); }
+.cal-nav .cal-now { min-height: 40px; }
 .btn-primary {
   height: 44px; padding: 0 24px; border: none; border-radius: 6px;
   background: var(--accent); color: var(--on-accent); cursor: pointer;
@@ -338,6 +344,7 @@ button.cal-cell:hover { border-color: var(--accent); }
 .chart-axis span:first-child { transform: none; }
 .chart-axis span:last-child { transform: translateY(0); }
 .chart-plot { flex: 1; }
+.chart.short .chart-bars, .chart.short .chart-axis { height: 180px; }
 .chart-bars { position: relative; height: 220px; border-bottom: 1px solid var(--line-2); display: flex; align-items: flex-end; gap: 4px; }
 .bar-col { flex: 1; height: 100%; position: relative; }
 .bar-stack { position: absolute; left: 0; right: 0; bottom: 0; top: 0; display: flex; flex-direction: column; justify-content: flex-end; }
@@ -348,8 +355,9 @@ button.cal-cell:hover { border-color: var(--accent); }
 }
 .goal-line { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--text-strong); opacity: 0.7; pointer-events: none; }
 .avg-line { position: absolute; left: 0; right: 0; border-top: 2px dotted var(--amber); z-index: 1; pointer-events: none; }
+.avg-row { display: flex; justify-content: flex-end; margin-bottom: -4px; }
 .avg-box {
-  position: absolute; top: 0; right: 0; z-index: 2; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 6px;
+  padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 6px;
   background: rgba(var(--bg-rgb), 0.9); font-family: var(--mono); font-size: 13px; color: var(--amber);
 }
 .chart + * , .table-wrap:has(.chart) { padding-bottom: 20px; }
@@ -947,7 +955,7 @@ button.chip:hover { filter: brightness(1.3); }
   /* --- Tracker --- */
   .goal-inputs .goal-input { width: 100%; }
   .chart, .wchart { min-width: 0 !important; }
-  .table-wrap:has(.chart) { padding-bottom: 6px; }
+  .table-wrap:has(.chart) { padding-bottom: 16px; overflow-y: hidden; }
 
   /* --- Workouts --- */
   .pb-panel summary { min-height: 48px; }
@@ -1275,8 +1283,9 @@ html[data-theme="samurai"] .brand {
   display: flex; align-items: center; gap: 12px;
   font-family: var(--brush); font-size: 22px; font-weight: 400; letter-spacing: 0.04em; text-transform: none; color: #F4F4F2;
 }
+html[data-theme="samurai"] .brand-seal { display: none; }
 html[data-theme="samurai"] .brand::before {      /* red hanko seal */
-  content: 'MT'; flex: 0 0 42px; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+  content: 'MoG'; flex: 0 0 42px; width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
   background: #E0281E; color: #F4F4F2; font-family: 'Shippori Mincho', Georgia, serif; font-size: 16px; font-weight: 800; letter-spacing: 0.02em;
   border-radius: 4px; box-shadow: inset 0 0 0 3px #E0281E, inset 0 0 0 4px rgba(244, 244, 242, 0.55); transform: rotate(-3deg);
 }

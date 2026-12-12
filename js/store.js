@@ -62,7 +62,7 @@ const Store = (() => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `my-tracker-backup-${U.today()}.json`;
+    a.download = `ministry-of-gains-backup-${U.today()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();

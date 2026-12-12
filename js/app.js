@@ -114,7 +114,7 @@
     if (!confirm('Restoring a backup replaces everything currently saved in this browser. Continue?')) { e.target.value = ''; return; }
     Store.importBackup(file)
       .then(() => location.reload())
-      .catch(() => alert('That file doesn’t look like a My Tracker backup.'));
+      .catch(() => alert('That file doesn’t look like a Ministry of Gains (or My Tracker) backup.'));
   });
 
   // Phone: the "More" button opens Save data / Restore backup above the tab bar.

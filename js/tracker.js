@@ -148,12 +148,28 @@ const TrackerPage = (() => {
       if (!btn) return;
       const act = btn.dataset.act;
       if (act === 'prev') { state.month = shiftMonth(state.month, -1); draw(); }
-      else if (act === 'next') { state.month = shiftMonth(state.month, 1); draw(); }
+      else if (act === 'next') { if (state.month < U.today().slice(0, 7)) { state.month = shiftMonth(state.month, 1); draw(); } }
       else if (act === 'this-month') { state.month = U.today().slice(0, 7); draw(); }
       else if (act === 'day') { FoodPage.setDate(btn.dataset.date); location.hash = '#food'; }
       else if (act === 'kcal-range') { state.kcalRange = btn.dataset.range; draw(); }
       else if (act === 'protein-range') { state.proteinRange = btn.dataset.range; draw(); }
     });
+    // Phone: swipe the calendar left/right to change month (right = back in time).
+    let swipe = null;
+    root.addEventListener('touchstart', (e) => {
+      if (!e.target.closest('#tr-calendar .cal-grid') || e.touches.length !== 1) { swipe = null; return; }
+      swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    root.addEventListener('touchend', (e) => {
+      if (!swipe) return;
+      const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y;
+      swipe = null;
+      if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      if (dx > 0) state.month = shiftMonth(state.month, -1);
+      else if (state.month < U.today().slice(0, 7)) state.month = shiftMonth(state.month, 1);
+      else return;
+      draw();
+    }, { passive: true });
     root.addEventListener('change', (e) => {
       if (e.target.id === 'tr-goal-kcal' || e.target.id === 'tr-goal-protein') {
         const key = e.target.id === 'tr-goal-kcal' ? 'kcal' : 'protein';
@@ -171,6 +187,7 @@ const TrackerPage = (() => {
     const isThisMonth = state.month === today.slice(0, 7);
     $('#tr-title').innerHTML = `Tracker <span class="sub">// ${U.esc(monthName(state.month))}</span>`;
     $('#tr-this').hidden = isThisMonth;
+    root.querySelector('.page-head [data-act="next"]').disabled = isThisMonth;
     drawSummary(cache, isThisMonth);
     drawCalendar(cache);
     drawKcalChart(cache);
@@ -246,6 +263,12 @@ const TrackerPage = (() => {
     $('#tr-calendar').innerHTML = `
       <div class="section-head">
         <h2 id="cal-h" class="card-title">Calendar</h2>
+        <div class="cal-nav">
+          <button type="button" class="icon-btn" data-act="prev" aria-label="Previous month">‹</button>
+          <div class="cal-month" aria-live="polite">${U.esc(monthName(state.month))}</div>
+          <button type="button" class="icon-btn" data-act="next" aria-label="Next month"${state.month >= U.today().slice(0, 7) ? ' disabled' : ''}>›</button>
+          ${state.month !== U.today().slice(0, 7) ? '<button type="button" class="btn-ghost cal-now" data-act="this-month">This month</button>' : ''}
+        </div>
         <div class="legend">
           <span><span class="swatch" style="background:var(--white)"></span>Under 50%</span>
           <span><span class="swatch" style="background:var(--blue)"></span>50–94%</span>
@@ -261,14 +284,16 @@ const TrackerPage = (() => {
           ${cells.join('')}
         </div>
       </div>
-      <p class="faint" style="margin:0; font-size:12px">Days with nothing logged use the average of the logged days in the same week (Mon–Sun) and count towards the totals. Today isn’t counted until it’s over. Click a day to open its food diary.</p>`;
+      <p class="faint" style="margin:0; font-size:12px">Days with nothing logged use the average of the logged days in the same week (Mon–Sun) and count towards the totals. Today isn’t counted until it’s over. Click a day to open its food diary. Use ‹ › (or swipe on a phone) to look at other months.</p>`;
   }
 
   // Shared bar chart. bars: [{ date, value, status, colour, over }] ; over = part above goal drawn red
-  function chart({ id, title, unit, goal, bars, range, act, legend, avgDecimals }) {
+  function chart({ id, title, unit, goal, bars, range, act, legend, avgDecimals, cap, short, headroom = 1.4 }) {
     const shown = bars.filter((b) => b.status === 'logged' || b.status === 'estimated');
     const avg = shown.length ? shown.reduce((s, b) => s + b.value, 0) / shown.length : null;
-    const top = niceMax(Math.max(goal * 1.4, ...bars.map((b) => b.value || 0)));
+    // cap: a fixed top for the scale (e.g. 200g protein), unless the goal or a day goes above it.
+    const biggest = Math.max(goal, ...bars.map((b) => b.value || 0));
+    const top = cap && biggest <= cap ? cap : niceMax(Math.max(goal * headroom, biggest));
     const pct = (v) => (Math.min(v, top) / top) * 100;
     const ticks = [4, 3, 2, 1, 0].map((k) => Math.round((top * k) / 4));
     const fmt = (v) => unit === 'g' ? `${Math.round(v)}g` : U.kcal(v);
@@ -279,7 +304,7 @@ const TrackerPage = (() => {
       // 30-day view: day numbers, with the month name on the 1st so it's clear where a new month starts.
       const lbl = range === 'week' ? day.toLocaleDateString('en-GB', { weekday: 'short' })
         : day.getDate() === 1 ? day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-        : (i % labelEvery === 0 && !(i + 1 < bars.length && U.parseDate(bars[i + 1].date).getDate() === 1) ? day.getDate() : '');
+        : (i % labelEvery === 0 && !bars.slice(Math.max(0, i - labelEvery), i + 1 + labelEvery).some((n) => n !== b && U.parseDate(n.date).getDate() === 1) ? day.getDate() : '');   // leave room around a month name
       const tip = `${U.niceDate(b.date)}: ${b.value != null ? fmt(b.value) + (unit === 'g' ? ' protein' : ' kcal') : 'no data'}${b.status === 'estimated' ? ' (estimated)' : b.status === 'today' ? ' (so far)' : ''}`;
       const base = b.value ? pct(b.over ? Math.min(b.value, goal) : b.value) : 0;
       const over = b.value && b.over && b.value > goal ? pct(b.value) - pct(goal) : 0;
@@ -305,15 +330,15 @@ const TrackerPage = (() => {
           ${['week', 'month'].map((r) => `<button type="button" class="toggle-btn${range === r ? ' on' : ''}" aria-pressed="${range === r}" data-act="${act}" data-range="${r}">${r === 'week' ? 'Week' : '30 days'}</button>`).join('')}
         </div>
       </div>
+      ${avg != null ? `<div class="avg-row"><div class="avg-box">Avg ${unit === 'g' ? Math.round(avg) + 'g' : U.kcal(avg) + ' kcal'}</div></div>` : ''}
       <div class="table-wrap">
-        <div class="chart" role="img" aria-label="${U.esc(title)} for the ${range === 'week' ? 'last 7 days' : 'last 30 days'}${avg != null ? ', average ' + fmt(avg) : ''}">
+        <div class="chart${short ? ' short' : ''}" role="img" aria-label="${U.esc(title)} for the ${range === 'week' ? 'last 7 days' : 'last 30 days'}${avg != null ? ', average ' + fmt(avg) : ''}">
           <div class="chart-axis">${ticks.map((t) => `<span>${unit === 'g' ? t + 'g' : t}</span>`).join('')}</div>
           <div class="chart-plot">
             <div class="chart-bars">
               <div class="goal-line" style="bottom:${pct(goal)}%"></div>
               ${barHtml}
               ${avg != null ? `<div class="avg-line" style="bottom:${pct(avg)}%"></div>` : ''}
-              ${avg != null ? `<div class="avg-box">Avg ${unit === 'g' ? Math.round(avg) + 'g' : U.kcal(avg) + ' kcal'}</div>` : ''}
             </div>
           </div>
         </div>
@@ -335,7 +360,7 @@ const TrackerPage = (() => {
   function drawKcalChart(cache) {
     const goal = Store.data.settings.goals.kcal;
     $('#tr-kcal').innerHTML = chart({
-      id: 'kc-h', title: 'Daily calories', unit: 'kcal', goal, range: state.kcalRange, act: 'kcal-range',
+      id: 'kc-h', title: 'Daily calories', unit: 'kcal', goal, range: state.kcalRange, act: 'kcal-range', short: true, headroom: 1.15,
       bars: barsFor(state.kcalRange, cache, 'kcal', () => 'var(--blue)'),
       legend: `<span><span class="swatch" style="background:var(--blue)"></span>Up to goal</span>
         <span><span class="swatch" style="background:var(--red)"></span>Over goal</span>
@@ -352,7 +377,7 @@ const TrackerPage = (() => {
       return 'var(--red)';
     };
     $('#tr-protein').innerHTML = chart({
-      id: 'pr-h', title: 'Daily protein', unit: 'g', goal, range: state.proteinRange, act: 'protein-range',
+      id: 'pr-h', title: 'Daily protein', unit: 'g', goal, range: state.proteinRange, act: 'protein-range', cap: 200, short: true,
       bars: barsFor(state.proteinRange, cache, 'protein', colour),
       legend: `<span><span class="swatch" style="background:var(--red)"></span>Under 50%</span>
         <span><span class="swatch" style="background:var(--blue)"></span>50–90%</span>

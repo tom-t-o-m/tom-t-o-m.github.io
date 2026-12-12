@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "My Tracker",
-  "short_name": "My Tracker",
-  "description": "Food diary, workouts and bodyweight tracker.",
+  "name": "Ministry of Gains",
+  "short_name": "MoG",
+  "description": "Ministry of Gains: food diary, workouts, bodyweight and body measurements.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
