@@ -1,5 +1,5 @@
 {
- "version": 30,
+ "version": 31,
  "files": [
   "./",
   "./index.html",
@@ -47,6 +47,7 @@
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png",
-  "./icons/seal-128.png"
+  "./icons/seal-128.png",
+  "./assets/model/figure-front.jpg"
  ]
 }

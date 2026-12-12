@@ -280,7 +280,7 @@ const WorkoutsPage = (() => {
 
   // Draw the two figures.
   function drawFigures() {
-    $('#wo-fig-front').innerHTML = `${BodyModel.svg('front', 'relaxed')}<figcaption>Front</figcaption>`;
+    $('#wo-fig-front').innerHTML = `${BodyModel.photoFront()}<figcaption>Front</figcaption>`;
     $('#wo-fig-back').innerHTML = `${BodyModel.svg('back', 'relaxed')}<figcaption>Back</figcaption>`;
   }
 

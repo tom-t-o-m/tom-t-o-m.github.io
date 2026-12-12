@@ -492,6 +492,18 @@ button.chip:hover { filter: brightness(1.3); }
 /* Model: soft cyan glow around the figure, and shading layers that don't block clicks */
 .body-svg .body-base { filter: drop-shadow(0 0 3px rgba(var(--accent-rgb), 0.55)) drop-shadow(0 0 10px rgba(var(--accent-rgb), 0.25)); }
 .body-svg .shade { pointer-events: none; }
+/* Front figure: a picture with see-through glowing muscles on top */
+.body-svg.photo { overflow: visible; }
+.body-svg.photo .pf-img { mix-blend-mode: lighten; }
+.body-svg.photo .pm { fill-opacity: 0.5; mix-blend-mode: screen; stroke-width: 1; stroke-opacity: 0.6; vector-effect: non-scaling-stroke; }
+.body-svg.photo .pm[fill="#13263A"] { fill-opacity: 0; stroke-opacity: 0; }          /* not in use: leave the body as it is */
+.body-svg.photo .pm[fill="#13263A"]:hover { fill: #7FD6EE; fill-opacity: 0.22; stroke: #7FD6EE; stroke-opacity: 0.8; }
+.body-svg.photo .pm:not([stroke="#F2F7FB"]) { stroke: rgba(230, 255, 245, 0.4); }
+.body-svg.photo .pm:hover { filter: brightness(1.25); }
+/* A slow "breathing" rise and fall so the figure feels alive */
+.body-svg.photo .breathe { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 4.6s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.006, 1.012); } }
+@media (prefers-reduced-motion: reduce) { .body-svg.photo .breathe { animation: none; } }
 
 /* Page title + model box stay at the top while the page scrolls (like Excel's "freeze top row") */
 .wo-frozen {
