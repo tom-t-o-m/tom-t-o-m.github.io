@@ -261,7 +261,7 @@ const BodyModel = (() => {
         <radialGradient id="pf-fade" cx="0.5" cy="0.5" r="0.62"><stop offset="0.72" stop-color="#fff"></stop><stop offset="1" stop-color="#000"></stop></radialGradient>
         <mask id="pf-mask" maskUnits="userSpaceOnUse" x="170" y="40" width="500" height="1110"><rect x="170" y="40" width="500" height="1110" fill="url(#pf-fade)"></rect></mask>
       </defs>
-      <g class="breathe">
+      <g>
         <image class="pf-img" href="assets/model/figure-front.jpg" x="170" y="40" width="500" height="1110" preserveAspectRatio="none" mask="url(#pf-mask)"></image>
         <g class="pm-layer">${muscles}</g>
       </g>

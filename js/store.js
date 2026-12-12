@@ -19,6 +19,8 @@ const Store = (() => {
     measurements: [],  // [ { date, chest, biceps, waist, thigh, calf, forearm } ] in cm (any can be missing)
     workouts: [],   // [ { id, name, date, items: [ { kind: 'strength', name, sets: [{kg, reps}] } | { kind: 'cardio', name, mins, km } ] } ]
     workoutDraft: null,  // the workout you're part-way through logging
+    routines: [],        // [ { id, name, items: [ { name, sets } ] } ]  saved routines, e.g. Push
+    liveWorkout: null,   // the workout happening right now (live mode), saved after every change
     shopping: { days: 7, round: true, ticked: {}, extras: [], added: [] }  // shopping list choices and ticks
   });
 

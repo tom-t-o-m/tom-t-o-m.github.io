@@ -227,6 +227,8 @@ const WorkoutsPage = (() => {
       </section>
       </div>
 
+      <section class="card live-card" id="wo-live" aria-label="Live workout"></section>
+
       <section class="card" aria-labelledby="log-h" id="wo-log"></section>
 
       <details class="card fold" id="wo-prog-fold">
@@ -242,6 +244,10 @@ const WorkoutsPage = (() => {
         </div>
       </details>`;
 
+    // Live workout and routines (handled first)
+    root.addEventListener('click', (e) => { if (liveClick(e)) e.stopImmediatePropagation(); }, true);
+    root.addEventListener('input', (e) => { if (e.target.dataset.lf) liveInput(e); });
+    root.addEventListener('change', (e) => { if (e.target.dataset.lsel) liveChange(e); });
     // Clicks
     root.addEventListener('click', onClick);
     // Typing in the weight boxes and name/date fields
@@ -276,6 +282,8 @@ const WorkoutsPage = (() => {
     drawFigures();
     draw();
     drawExerciseList();
+    drawLive();
+    syncTimers();
   }
 
   // Draw the two figures.
@@ -476,7 +484,8 @@ const WorkoutsPage = (() => {
 
   // ----- Model -----
   function drawModel() {
-    const showing = state.hover !== null ? state.hover : state.pinned;
+    const lw = live();
+    const showing = state.hover !== null ? state.hover : (lw ? 'live' : state.pinned);
     let items = [], title = 'No workout selected', sub = TOUCH ? 'Tap a workout to see it on the model.' : 'Hover over a workout to preview it, or click one to keep it selected.';
     let mode = 'Nothing selected', modeColour = '#7F93A6';
     let only = null;
@@ -492,6 +501,12 @@ const WorkoutsPage = (() => {
       items = [{ name }]; title = name;
       sub = (main.length ? 'Main: ' + main.map(label).join(', ') : 'Cardio') + (help.length ? ' · Helps: ' + help.map(label).join(', ') : '');
       mode = 'Exercise preview'; modeColour = 'var(--muted)';
+    } else if (showing === 'live') {
+      const it = lw.items[currentIndex()];
+      items = it ? [it] : [];
+      title = it ? it.name : 'Live workout';
+      sub = it ? musclesText(it.name) || 'Cardio' : 'Add an exercise to see it on the model';
+      mode = 'Live workout · now doing'; modeColour = 'var(--green)';
     } else if (showing === 'draft') {
       items = draft().items; title = 'Workout being logged';
       sub = items.map((i) => i.name).join(' · ') || 'Nothing added yet';
@@ -866,6 +881,12 @@ const WorkoutsPage = (() => {
         state.added = '';
         drawModel(); drawExerciseList(); return;
       case 'add-named':
+        if (live()) {
+          live().items.push(liveItem(btn.dataset.name));
+          live().current = live().items.length - 1;
+          state.added = btn.dataset.name;
+          Store.save(); drawLive(); drawModel(); drawExerciseList(); return;
+        }
         d.items.push(btn.dataset.kind === 'cardio' ? { kind: 'cardio', name: btn.dataset.name, mins: 30, km: 5 } : newStrength(btn.dataset.name));
         state.added = btn.dataset.name;
         Store.save(); drawLog(); drawModel(); drawExerciseList(); return;
@@ -1058,5 +1079,576 @@ const WorkoutsPage = (() => {
     drawPBs();
   }
 
-  return { render, refresh: () => root && draw() };
+
+  // =====================================================================
+  // ---------- Routines and live workouts ----------
+  // Routines: saved lists of exercises with a number of sets (e.g. "Push").
+  // Live workout: start one, tick sets off as you go, a rest timer runs after each set, then save it.
+  // Everything is saved after every change, so closing the app never loses a workout.
+  // Battery: nothing animates during a workout, and the clocks only update while you're looking at them.
+  // =====================================================================
+  const REST_DEFAULT = 105;          // 1 min 45 s
+  const KG_STEP = 0.25;
+  const live = () => Store.data.liveWorkout || null;
+  const routines = () => { if (!Array.isArray(Store.data.routines)) Store.data.routines = []; return Store.data.routines; };
+  const lv = { editing: null, confirm: null, confirmTimer: null, saved: '', offer: null };
+  let curPage = '';
+  let tick = null;
+  let flashUntil = 0;
+  const clock = (secs) => {
+    secs = Math.max(0, Math.round(secs));
+    const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0');
+  };
+  const allNames = () => ({
+    strength: Object.keys(EXERCISES).sort((a, b) => a.localeCompare(b)),
+    cardio: Object.keys(CARDIO).sort((a, b) => a.localeCompare(b))
+  });
+  const exOptions = (current, placeholder) => {
+    const n = allNames();
+    return (placeholder ? `<option value="">${U.esc(placeholder)}</option>` : '') +
+      `<optgroup label="Exercises">${n.strength.map((x) => `<option${x === current ? ' selected' : ''}>${U.esc(x)}</option>`).join('')}</optgroup>` +
+      `<optgroup label="Cardio">${n.cardio.map((x) => `<option${x === current ? ' selected' : ''}>${U.esc(x)}</option>`).join('')}</optgroup>`;
+  };
+  const musclesText = (name) => {
+    const [main, help] = look(name);
+    if (!main.length && !help.length) return '';
+    return (main.length ? main.map(label).join(', ') : 'Cardio') + (help.length ? ' · also ' + help.map(label).join(', ') : '');
+  };
+
+  // What you did last time for an exercise (the most recent saved workout that had it).
+  function lastSession(name) { const s = sessionsOf(name); return s.length ? s[s.length - 1].it : null; }
+  // Fill set number j from the same set last time (or the last set if you're doing more sets this time).
+  function prefill(name, j) {
+    const p = (lastSession(name) || {}).sets || [];
+    const src = p[j] || p[p.length - 1];
+    if (isTimed(name)) return { secs: src ? Number(src.secs) || 30 : 30, done: false };
+    return src ? { kg: fmtKg(src.kg), reps: Number(src.reps) || 10, done: false } : { ...newSet(name), done: false };
+  }
+  function prevText(name, j) {
+    const p = (lastSession(name) || {}).sets || [];
+    const s = p[j];
+    if (!s) return '—';
+    return isTimed(name) ? fmtSecs(Number(s.secs) || 0) : `${fmtKg(s.kg)} × ${s.reps}`;
+  }
+  function liveItem(name, sets) {
+    if (CARDIO[name]) {
+      const last = lastSession(name);
+      return { kind: 'cardio', name, mins: last ? Number(last.mins) || 30 : 30, km: last ? Number(last.km) || 0 : 5, done: false };
+    }
+    const count = Math.max(1, Number(sets) || ((lastSession(name) || {}).sets || []).length || 3);
+    return { kind: 'strength', name, sets: Array.from({ length: count }, (_, j) => prefill(name, j)) };
+  }
+  const itemDone = (it) => (it.kind === 'cardio' ? it.done : it.sets.length > 0 && it.sets.every((s) => s.done));
+  // The exercise you're on: the one you tapped, otherwise the first with sets still to do.
+  function currentIndex() {
+    const w = live();
+    if (!w || !w.items.length) return -1;
+    if (w.current != null && w.items[w.current]) return w.current;
+    const i = w.items.findIndex((it) => !itemDone(it));
+    return i === -1 ? w.items.length - 1 : i;
+  }
+  function liveStats() {
+    const w = live();
+    let done = 0, total = 0, vol = 0;
+    w.items.forEach((it) => {
+      if (it.kind === 'cardio') { total++; if (it.done) done++; return; }
+      it.sets.forEach((s) => { total++; if (s.done) { done++; if (!isTimed(it.name)) vol += U.num(s.kg) * (Number(s.reps) || 0); } });
+    });
+    return { done, total, vol: Math.round(vol).toLocaleString('en-GB') };
+  }
+
+  function startLive(routine) {
+    Store.data.liveWorkout = {
+      startedAt: Date.now(), date: U.today(), name: routine ? routine.name : '', routineId: routine ? routine.id : null,
+      items: routine ? routine.items.map((r) => liveItem(r.name, r.sets)) : [],
+      current: null, restEndsAt: null, restTotal: REST_DEFAULT
+    };
+    lv.editing = null; lv.saved = ''; lv.offer = null; lv.note = '';
+    state.pinned = null; state.hover = null; state.muscle = null;
+    Store.save();
+    refreshLive();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function finishLive() {
+    const w = live();
+    const items = w.items.map((it) => {
+      if (it.kind === 'cardio') return it.done ? { kind: 'cardio', name: it.name, mins: Number(it.mins) || 0, km: Number(it.km) || 0 } : null;
+      const sets = it.sets.filter((s) => s.done).map((s) => (isTimed(it.name) ? { secs: Number(s.secs) || 0 } : { kg: fmtKg(s.kg), reps: Number(s.reps) || 0 }));
+      return sets.length ? { kind: 'strength', name: it.name, sets } : null;
+    }).filter(Boolean);
+    if (!items.length) { setLiveMsg('Tick off at least one set before saving, or abandon the workout.'); return; }
+    // Sets you didn't tick aren't saved, so check first.
+    const unticked = w.items.reduce((n, it) => n + (it.kind === 'cardio' ? (it.done ? 0 : 1) : it.sets.filter((s) => !s.done).length), 0);
+    if (unticked && lv.confirm !== 'finish') {
+      askTwice('finish');
+      setLiveMsg(`${unticked} ${unticked === 1 ? 'set isn\u2019t' : 'sets aren\u2019t'} ticked and won\u2019t be saved. Press Save anyway to finish.`);
+      return;
+    }
+    if (lv.confirm === 'finish') { clearTimeout(lv.confirmTimer); lv.confirm = null; }
+    // If the workout came from a routine and you changed it (added sets or exercises, reordered), offer to update the routine.
+    const routine = w.routineId && routines().find((r) => r.id === w.routineId);
+    const shape = w.items.map((it) => ({ name: it.name, sets: it.kind === 'cardio' ? 1 : it.sets.length }));
+    const same = routine && routine.items.length === shape.length && routine.items.every((x, k) => x.name === shape[k].name && (CARDIO[x.name] || x.sets === shape[k].sets));
+    lv.offer = routine && !same && shape.length ? { id: routine.id, name: routine.name, items: shape } : null;
+    const workout = { id: 'w-' + U.uid(), name: (w.name || '').trim() || 'Workout', date: w.date || U.today(), savedAt: Date.now(), items };
+    Store.data.workouts.push(workout);
+    Store.data.liveWorkout = null;
+    Store.save();
+    lv.saved = workout.name; lv.note = '';
+    state.pinned = workout.id; state.hover = null;
+    refreshLive();
+    drawProgress(); drawHistory(); drawPBs(); drawModel();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function abandonLive() {
+    Store.data.liveWorkout = null;
+    Store.save();
+    lv.confirm = null; lv.saved = '';
+    refreshLive();
+    drawModel();
+  }
+
+  function setLiveMsg(text) { const m = root && root.querySelector('#lv-msg'); if (m) m.textContent = text; }
+  function askTwice(key) {   // first press asks "Sure?", second press within 4 s does it
+    if (lv.confirm === key) { clearTimeout(lv.confirmTimer); lv.confirm = null; return true; }
+    lv.confirm = key;
+    clearTimeout(lv.confirmTimer);
+    lv.confirmTimer = setTimeout(() => { lv.confirm = null; drawLive(); }, 4000);
+    drawLive();
+    return false;
+  }
+
+  // ----- Drawing -----
+  function refreshLive() {
+    drawLive();
+    drawModel();
+    updateBars();
+    syncTimers();
+  }
+
+  function drawLive() {
+    if (!root) return;
+    const box = root.querySelector('#wo-live');
+    if (!box) return;
+    const w = live();
+    document.documentElement.classList.toggle('live-on', !!w);
+    ['#wo-log', '#wo-prog-fold', '#wo-hist-fold'].forEach((s) => { const el = root.querySelector(s); if (el) el.hidden = !!w; });
+    box.classList.toggle('live-active', !!w);
+    box.innerHTML = w ? liveHtml(w) : (lv.editing ? routineEditorHtml() : startHtml());
+  }
+
+  function startHtml() {
+    const list = routines();
+    const rows = list.map((r) => `
+      <li class="routine">
+        <div class="routine-info">
+          <div class="routine-name">${U.esc(r.name)}</div>
+          <div class="faint routine-ex">${r.items.length ? r.items.map((x) => U.esc(x.name) + (CARDIO[x.name] ? '' : ' ×' + x.sets)).join(' · ') : 'No exercises yet'}</div>
+        </div>
+        <div class="routine-btns">
+          <button type="button" class="btn-ghost" data-act="lv-edit" data-id="${U.esc(r.id)}">Edit</button>
+          <button type="button" class="btn-primary" data-act="lv-start" data-id="${U.esc(r.id)}"${r.items.length ? '' : ' disabled'}>Start</button>
+        </div>
+      </li>`).join('');
+    return `
+      <div class="section-head">
+        <h2 class="card-title">Start a workout</h2>
+        <span class="faint" style="font-size:12px">Tick sets off as you go · rest timer after each set</span>
+      </div>
+      ${lv.saved ? `<p class="status ok" role="status" style="margin:0">Saved <strong>${U.esc(lv.saved)}</strong>. It's in Recent workouts below.</p>` : ''}
+      ${lv.note ? `<p class="status ok" role="status" style="margin:0">${U.esc(lv.note)}</p>` : ''}
+      ${lv.offer ? `<div class="routine-offer" role="status">
+          <div><strong>Update ${U.esc(lv.offer.name)} to match today?</strong>
+          <div class="faint routine-ex">${lv.offer.items.map((x) => U.esc(x.name) + (CARDIO[x.name] ? '' : ' ×' + x.sets)).join(' · ')}</div></div>
+          <div class="routine-btns"><button type="button" class="btn-ghost" data-act="lv-offer-no">No thanks</button><button type="button" class="btn-primary" data-act="lv-offer-yes">Update routine</button></div>
+        </div>` : ''}
+      ${rows ? `<ul class="routine-list">${rows}</ul>` : `<p class="faint" style="margin:0">Make a routine once (e.g. Push: bench press × 4, overhead press × 3), then start it in one tap with last time's weights already filled in.</p>`}
+      <div class="log-actions">
+        <button type="button" class="btn-ghost tall" data-act="lv-new-routine">+ New routine</button>
+        <button type="button" class="btn-ghost tall" data-act="lv-start-empty" style="margin-left:auto">Start empty workout</button>
+      </div>`;
+  }
+
+  function routineEditorHtml() {
+    const r = lv.editing;
+    const recent = workoutsNewestFirst().slice(0, 12);
+    const rows = r.items.map((x, i) => `
+      <div class="rt-row">
+        <label class="sr-only" for="rt-ex-${i}">Exercise ${i + 1}</label>
+        <select class="select rt-ex" id="rt-ex-${i}" data-lsel="rex" data-i="${i}">${exOptions(x.name)}</select>
+        ${CARDIO[x.name] ? '<span class="faint rt-cardio">Cardio</span>' : `
+        <span class="kg-box reps-box rt-sets">
+          <button type="button" data-act="lv-rsets" data-i="${i}" data-d="-1" aria-label="One fewer set of ${U.esc(x.name)}">−</button>
+          <span class="rt-sets-n mono">${x.sets}</span>
+          <span class="kg-unit">sets</span>
+          <button type="button" data-act="lv-rsets" data-i="${i}" data-d="1" aria-label="One more set of ${U.esc(x.name)}">+</button>
+        </span>`}
+        <span class="move-btns">
+          <button type="button" class="icon-btn small" data-act="lv-rmove" data-i="${i}" data-d="-1" aria-label="Move ${U.esc(x.name)} up"${i === 0 ? ' disabled' : ''}>↑</button>
+          <button type="button" class="icon-btn small" data-act="lv-rmove" data-i="${i}" data-d="1" aria-label="Move ${U.esc(x.name)} down"${i === r.items.length - 1 ? ' disabled' : ''}>↓</button>
+        </span>
+        <button type="button" class="icon-btn small" data-act="lv-rremove" data-i="${i}" aria-label="Remove ${U.esc(x.name)}">×</button>
+      </div>`).join('');
+    return `
+      <div class="section-head">
+        <h2 class="card-title">${r.id ? 'Edit routine' : 'New routine'}</h2>
+      </div>
+      <div class="field"><label class="label" for="rt-name">Routine name</label>
+        <input class="input" id="rt-name" type="text" placeholder="e.g. Push" value="${U.esc(r.name)}" data-lf="rname" maxlength="40"></div>
+      ${recent.length ? `<div class="field"><label class="label" for="rt-copy">Copy exercises from a past workout (optional)</label>
+        <select class="select" id="rt-copy" data-lsel="rcopy"><option value="">Choose a workout…</option>${recent.map((w) => `<option value="${U.esc(w.id)}">${U.esc(w.name || 'Workout')} · ${U.esc(U.niceDate(w.date))}</option>`).join('')}</select></div>` : ''}
+      <div class="rt-list">${rows || '<p class="faint" style="margin:0">No exercises yet.</p>'}</div>
+      <div class="log-actions">
+        <button type="button" class="btn-ghost tall" data-act="lv-radd">+ Exercise</button>
+        <span class="status error" id="lv-msg" role="status"></span>
+        ${r.id ? `<button type="button" class="btn-ghost tall${lv.confirm === 'del' ? ' danger' : ''}" data-act="lv-rdelete">${lv.confirm === 'del' ? 'Sure? Delete' : 'Delete routine'}</button>` : ''}
+        <button type="button" class="btn-ghost tall" data-act="lv-rcancel" style="margin-left:auto">Cancel</button>
+        <button type="button" class="btn-primary" data-act="lv-rsave">Save routine</button>
+      </div>`;
+  }
+
+  function liveHtml(w) {
+    const st = liveStats();
+    const cur = currentIndex();
+    const cards = w.items.map((it, i) => {
+      const isCur = i === cur;
+      const head = `
+        <div class="lv-ex-head">
+          <button type="button" class="lv-ex-title" data-act="lv-current" data-i="${i}" aria-pressed="${isCur}">
+            <span class="lv-ex-name">${U.esc(it.name)}</span>
+            <span class="faint lv-ex-mus">${U.esc(musclesText(it.name))}</span>
+          </button>
+          ${isCur ? '<span class="lv-now">Now</span>' : itemDone(it) ? '<span class="lv-done-tag">Done</span>' : ''}
+          <span class="move-btns">
+            <button type="button" class="icon-btn small" data-act="lv-move" data-i="${i}" data-d="-1" aria-label="Move ${U.esc(it.name)} up"${i === 0 ? ' disabled' : ''}>↑</button>
+            <button type="button" class="icon-btn small" data-act="lv-move" data-i="${i}" data-d="1" aria-label="Move ${U.esc(it.name)} down"${i === w.items.length - 1 ? ' disabled' : ''}>↓</button>
+          </span>
+          <button type="button" class="icon-btn small" data-act="lv-remove-ex" data-i="${i}" aria-label="Remove ${U.esc(it.name)}">×</button>
+        </div>`;
+      if (it.kind === 'cardio') {
+        const last = lastSession(it.name);
+        return `<div class="lv-ex${isCur ? ' current' : ''}">${head}
+          <div class="lv-row lv-cardio${it.done ? ' done' : ''}">
+            <span class="lv-prev mono">${last ? `${last.mins} min · ${last.km} km` : '—'}</span>
+            <span class="kg-box reps-box"><button type="button" data-act="lv-step" data-f="mins" data-i="${i}" data-d="-1" aria-label="1 minute less">−</button>
+              <input type="text" inputmode="numeric" value="${U.esc(it.mins)}" data-lf="mins" data-i="${i}" aria-label="Minutes"><span class="kg-unit">min</span>
+              <button type="button" data-act="lv-step" data-f="mins" data-i="${i}" data-d="1" aria-label="1 minute more">+</button></span>
+            <span class="kg-box reps-box"><button type="button" data-act="lv-step" data-f="km" data-i="${i}" data-d="-0.5" aria-label="0.5 km less">−</button>
+              <input type="text" inputmode="decimal" value="${U.esc(it.km)}" data-lf="km" data-i="${i}" aria-label="Distance in km"><span class="kg-unit">km</span>
+              <button type="button" data-act="lv-step" data-f="km" data-i="${i}" data-d="0.5" aria-label="0.5 km more">+</button></span>
+            <button type="button" class="lv-tick" data-act="lv-tick" data-i="${i}" aria-pressed="${!!it.done}" aria-label="${it.done ? 'Done' : 'Mark done'}">✓</button>
+          </div></div>`;
+      }
+      const timed = isTimed(it.name);
+      const rows = it.sets.map((s, j) => `
+        <div class="lv-row${s.done ? ' done' : ''}${timed ? ' timed' : ''}">
+          <span class="lv-n mono">${j + 1}</span>
+          <span class="lv-prev mono">${U.esc(prevText(it.name, j))}</span>
+          ${timed ? `
+          <span class="kg-box reps-box lv-wide"><button type="button" data-act="lv-step" data-f="secs" data-i="${i}" data-j="${j}" data-d="-5" aria-label="5 seconds less">−</button>
+            <input type="text" inputmode="numeric" value="${U.esc(s.secs)}" data-lf="secs" data-i="${i}" data-j="${j}" aria-label="Set ${j + 1} seconds"><span class="kg-unit">s</span>
+            <button type="button" data-act="lv-step" data-f="secs" data-i="${i}" data-j="${j}" data-d="5" aria-label="5 seconds more">+</button></span>` : `
+          <span class="kg-box"><button type="button" data-act="lv-step" data-f="kg" data-i="${i}" data-j="${j}" data-d="-${KG_STEP}" aria-label="Less weight, set ${j + 1}">−</button>
+            <input type="text" inputmode="decimal" value="${U.esc(s.kg)}" data-lf="kg" data-i="${i}" data-j="${j}" aria-label="Set ${j + 1} weight in kg">
+            <button type="button" data-act="lv-step" data-f="kg" data-i="${i}" data-j="${j}" data-d="${KG_STEP}" aria-label="More weight, set ${j + 1}">+</button></span>
+          <span class="kg-box reps-box"><button type="button" data-act="lv-step" data-f="reps" data-i="${i}" data-j="${j}" data-d="-1" aria-label="One fewer rep, set ${j + 1}">−</button>
+            <input type="text" inputmode="numeric" value="${U.esc(s.reps)}" data-lf="reps" data-i="${i}" data-j="${j}" aria-label="Set ${j + 1} reps">
+            <button type="button" data-act="lv-step" data-f="reps" data-i="${i}" data-j="${j}" data-d="1" aria-label="One more rep, set ${j + 1}">+</button></span>`}
+          <button type="button" class="lv-tick" data-act="lv-tick" data-i="${i}" data-j="${j}" aria-pressed="${!!s.done}" aria-label="${s.done ? 'Set ' + (j + 1) + ' done' : 'Tick off set ' + (j + 1)}">✓</button>
+        </div>`).join('');
+      return `<div class="lv-ex${isCur ? ' current' : ''}">${head}
+        <div class="lv-sets">
+          <div class="lv-row lv-headrow${timed ? ' timed' : ''}" aria-hidden="true"><span><span class="lv-long">Set</span><span class="lv-short">#</span></span><span><span class="lv-long">Previous</span><span class="lv-short">Last</span></span>${timed ? '<span class="lv-wide">Held</span>' : '<span>kg</span><span>Reps</span>'}<span>✓</span></div>
+          ${rows}
+        </div>
+        <div class="lv-ex-foot">
+          <button type="button" class="add-set" data-act="lv-add-set" data-i="${i}">+ Set</button>
+          ${it.sets.length > 1 ? `<button type="button" class="link-btn" data-act="lv-remove-set" data-i="${i}">Remove last set</button>` : ''}
+        </div></div>`;
+    }).join('');
+    const started = new Date(w.startedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    return `
+      <div class="lv-top">
+        <div class="lv-title">
+          <span class="lv-badge"><span class="lv-dot" aria-hidden="true"></span>Live workout</span>
+          <label class="sr-only" for="lv-name">Workout name</label>
+          <input class="input lv-name" id="lv-name" type="text" value="${U.esc(w.name)}" placeholder="Workout name" data-lf="name" maxlength="40">
+        </div>
+        <div class="lv-stats">
+          <div><span class="lv-stat mono" id="lv-elapsed">${clock((Date.now() - w.startedAt) / 1000)}</span><span class="lv-stat-l">since ${started}</span></div>
+          <div><span class="lv-stat mono" id="lv-sets">${st.done}/${st.total}</span><span class="lv-stat-l">sets</span></div>
+          <div><span class="lv-stat mono" id="lv-vol">${st.vol}</span><span class="lv-stat-l">kg lifted</span></div>
+        </div>
+      </div>
+      ${cards || '<p class="faint" style="margin:0">No exercises yet. Add one below.</p>'}
+      <div class="field lv-add"><label class="label" for="lv-add">Add an exercise</label>
+        <select class="select" id="lv-add" data-lsel="add">${exOptions('', 'Choose an exercise…')}</select></div>
+      <div class="log-actions lv-actions">
+        <button type="button" class="btn-ghost tall${lv.confirm === 'abandon' ? ' danger' : ''}" data-act="lv-abandon">${lv.confirm === 'abandon' ? 'Sure? Abandon' : 'Abandon workout'}</button>
+        <span class="status error" id="lv-msg" role="status"></span>
+        <button type="button" class="btn-primary" data-act="lv-finish" style="margin-left:auto">${lv.confirm === 'finish' ? 'Save anyway' : 'Finish &amp; save'}</button>
+      </div>`;
+  }
+
+  function updateLiveNumbers() {
+    const w = live();
+    if (!w || !root) return;
+    const st = liveStats();
+    const a = root.querySelector('#lv-sets'), b = root.querySelector('#lv-vol');
+    if (a) a.textContent = `${st.done}/${st.total}`;
+    if (b) b.textContent = st.vol;
+  }
+
+  // ----- Clicks, typing and pickers -----
+  function liveClick(e) {
+    const btn = e.target.closest('[data-act^="lv-"]');
+    if (!btn) return false;
+    const act = btn.dataset.act;
+    const i = Number(btn.dataset.i), j = Number(btn.dataset.j);
+    const w = live();
+    switch (act) {
+      case 'lv-start': { const r = routines().find((x) => x.id === btn.dataset.id); if (r) startLive(r); return true; }
+      case 'lv-start-empty': startLive(null); return true;
+      case 'lv-new-routine': lv.editing = { id: null, name: '', items: [] }; lv.saved = ''; drawLive(); return true;
+      case 'lv-edit': {
+        const r = routines().find((x) => x.id === btn.dataset.id);
+        if (r) { lv.editing = JSON.parse(JSON.stringify(r)); lv.saved = ''; drawLive(); }
+        return true;
+      }
+      case 'lv-radd': lv.editing.items.push({ name: 'Bench press', sets: 3 }); drawLive(); return true;
+      case 'lv-rsets': { const x = lv.editing.items[i]; x.sets = Math.min(12, Math.max(1, x.sets + Number(btn.dataset.d))); drawLive(); return true; }
+      case 'lv-rremove': lv.editing.items.splice(i, 1); drawLive(); return true;
+      case 'lv-rmove': {
+        const k = i + Number(btn.dataset.d), list = lv.editing.items;
+        if (k >= 0 && k < list.length) [list[i], list[k]] = [list[k], list[i]];
+        drawLive(); return true;
+      }
+      case 'lv-offer-yes': {
+        const r = lv.offer && routines().find((x) => x.id === lv.offer.id);
+        if (r) { r.items = lv.offer.items; Store.save(); }
+        lv.offer = null; lv.saved = ''; lv.note = r ? `${r.name} routine updated to match today.` : ''; drawLive(); return true;
+      }
+      case 'lv-offer-no': lv.offer = null; drawLive(); return true;
+      case 'lv-rcancel': lv.editing = null; lv.confirm = null; drawLive(); return true;
+      case 'lv-rdelete':
+        if (askTwice('del')) {
+          Store.data.routines = routines().filter((x) => x.id !== lv.editing.id);
+          Store.save(); lv.editing = null; drawLive();
+        }
+        return true;
+      case 'lv-rsave': {
+        const r = lv.editing;
+        r.name = (r.name || '').trim();
+        if (!r.name) { setLiveMsg('Give the routine a name first.'); root.querySelector('#rt-name').focus(); return true; }
+        if (!r.items.length) { setLiveMsg('Add at least one exercise.'); return true; }
+        if (r.id) { const k = routines().findIndex((x) => x.id === r.id); if (k >= 0) routines()[k] = r; }
+        else { r.id = 'r-' + U.uid(); routines().push(r); }
+        Store.save(); lv.editing = null; drawLive();
+        return true;
+      }
+    }
+    if (!w) return true;
+    switch (act) {
+      case 'lv-current': w.current = i; break;
+      case 'lv-tick': {
+        const it = w.items[i];
+        const target = it.kind === 'cardio' ? it : it.sets[j];
+        target.done = !target.done;
+        if (target.done) {
+          w.current = null;   // move on to the next exercise with sets left (or stay if this one isn't finished)
+          if (it.kind !== 'cardio' && !itemDone(it)) w.current = i;
+          startRest();
+        }
+        break;
+      }
+      case 'lv-step': {
+        const it = w.items[i];
+        const f = btn.dataset.f, d = Number(btn.dataset.d);
+        const obj = it.kind === 'cardio' ? it : it.sets[j];
+        const v = Math.max(0, Math.round((U.num(obj[f]) + d) * 100) / 100);
+        obj[f] = f === 'kg' ? fmtKg(v) : v;
+        const input = btn.parentElement.querySelector('input');
+        if (input) input.value = obj[f];
+        Store.save(); updateLiveNumbers();
+        return true;
+      }
+      case 'lv-add-set': {
+        const it = w.items[i];
+        const last = it.sets[it.sets.length - 1];
+        const n = it.sets.length;
+        const fresh = prefill(it.name, n);
+        // If last time had fewer sets, copy the set above instead.
+        if (!((lastSession(it.name) || {}).sets || [])[n] && last) Object.assign(fresh, isTimed(it.name) ? { secs: last.secs } : { kg: last.kg, reps: last.reps });
+        it.sets.push(fresh);
+        w.current = i;
+        break;
+      }
+      case 'lv-remove-set': w.items[i].sets.pop(); break;
+      case 'lv-move': {
+        const k = i + Number(btn.dataset.d);
+        if (k < 0 || k >= w.items.length) return true;
+        [w.items[i], w.items[k]] = [w.items[k], w.items[i]];
+        if (w.current === i) w.current = k; else if (w.current === k) w.current = i;
+        break;
+      }
+      case 'lv-remove-ex':
+        w.items.splice(i, 1);
+        if (w.current != null && w.current >= w.items.length) w.current = null;
+        break;
+      case 'lv-abandon': if (askTwice('abandon')) abandonLive(); return true;
+      case 'lv-finish': finishLive(); return true;
+      default: return true;
+    }
+    Store.save();
+    drawLive(); drawModel();
+    return true;
+  }
+
+  function liveInput(e) {
+    const f = e.target.dataset.lf;
+    if (f === 'rname') { lv.editing.name = e.target.value; return; }
+    const w = live();
+    if (!w) return;
+    if (f === 'name') { w.name = e.target.value; Store.save(); return; }
+    const i = Number(e.target.dataset.i), j = Number(e.target.dataset.j);
+    const it = w.items[i];
+    const obj = it.kind === 'cardio' ? it : it.sets[j];
+    let v = e.target.value.replace(',', '.');
+    const ok = f === 'kg' || f === 'km' ? /^\d*\.?\d{0,2}$/.test(v) : /^\d*$/.test(v);
+    if (!ok) { e.target.value = obj[f]; return; }
+    obj[f] = f === 'kg' || f === 'km' ? v : (v === '' ? '' : Number(v));
+    Store.save(); updateLiveNumbers();
+  }
+
+  function liveChange(e) {
+    const s = e.target.dataset.lsel;
+    if (s === 'rex') { const x = lv.editing.items[Number(e.target.dataset.i)]; x.name = e.target.value; drawLive(); return; }
+    if (s === 'rcopy') {
+      const wk = findWorkout(e.target.value);
+      if (wk) {
+        lv.editing.items = wk.items.map((it) => ({ name: it.name, sets: it.kind === 'cardio' ? 1 : Math.max(1, it.sets.length) }));
+        if (!lv.editing.name) lv.editing.name = wk.name || '';
+        drawLive();
+      }
+      return;
+    }
+    if (s === 'add') {
+      const w = live();
+      if (!w || !e.target.value) return;
+      w.items.push(liveItem(e.target.value));
+      w.current = w.items.length - 1;
+      Store.save(); drawLive(); drawModel();
+      const cards = root.querySelectorAll('.lv-ex');
+      if (cards.length) cards[cards.length - 1].scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+  }
+
+  // ----- Rest timer and the "workout in progress" bar -----
+  // They live outside the Workouts page so they still show when you look at another page.
+  function startRest() {
+    const w = live();
+    w.restTotal = REST_DEFAULT;
+    w.restEndsAt = Date.now() + REST_DEFAULT * 1000;
+    flashUntil = 0;
+    updateBars(); syncTimers();
+  }
+  function bars() {
+    let rest = document.getElementById('rest-bar');
+    if (!rest) {
+      const host = document.querySelector('.app') || document.body;
+      rest = document.createElement('div');
+      rest.id = 'rest-bar'; rest.className = 'rest-bar'; rest.hidden = true;
+      rest.setAttribute('role', 'timer'); rest.setAttribute('aria-live', 'off');
+      rest.innerHTML = `<div class="rest-fill"></div>
+        <span class="rest-label">Rest</span><span class="rest-time mono">0:00</span>
+        <span class="rest-btns"><button type="button" data-rest="-15">−15s</button><button type="button" data-rest="15">+15s</button><button type="button" data-rest="skip">Skip</button></span>`;
+      rest.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-rest]');
+        const w = live();
+        if (!b || !w) return;
+        if (b.dataset.rest === 'skip') { w.restEndsAt = null; flashUntil = 0; }
+        else if (w.restEndsAt) {
+          const d = Number(b.dataset.rest) * 1000;
+          w.restEndsAt = Math.max(Date.now() + 1000, w.restEndsAt + d);
+          w.restTotal = Math.max(15, w.restTotal + d / 1000);
+        }
+        Store.save(); updateBars(); syncTimers();
+      });
+      host.appendChild(rest);
+      const lb = document.createElement('a');
+      lb.id = 'live-bar'; lb.className = 'live-bar'; lb.href = '#workouts'; lb.hidden = true;
+      host.appendChild(lb);
+      document.addEventListener('visibilitychange', syncTimers);
+    }
+    return { rest, liveBar: document.getElementById('live-bar') };
+  }
+  function updateBars() {
+    const { rest, liveBar } = bars();
+    const w = live();
+    // Workout in progress (on other pages only)
+    if (w && curPage && curPage !== 'workouts') {
+      const started = new Date(w.startedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+      liveBar.innerHTML = `<span class="lv-dot" aria-hidden="true"></span><span class="lb-text">${U.esc(w.name || 'Workout')} in progress · started ${started}</span><span class="lb-go">Back to workout ›</span>`;
+      liveBar.hidden = false;
+    } else liveBar.hidden = true;
+    // Rest timer
+    const now = Date.now();
+    if (w && w.restEndsAt) {
+      const left = (w.restEndsAt - now) / 1000;
+      if (left <= 0) {
+        const late = -left;
+        w.restEndsAt = null; Store.save();
+        flashUntil = now + 4000;
+        if (late < 5 && navigator.vibrate) navigator.vibrate([250, 120, 250]);   // no permission needed
+      } else {
+        rest.hidden = false;
+        rest.classList.remove('over');
+        rest.querySelector('.rest-label').textContent = 'Rest';
+        rest.querySelector('.rest-time').textContent = clock(left);
+        rest.querySelector('.rest-fill').style.width = Math.min(100, (left / w.restTotal) * 100) + '%';
+        rest.querySelector('.rest-btns').hidden = false;
+      }
+    }
+    if (!(w && w.restEndsAt)) {
+      if (w && now < flashUntil) {
+        rest.hidden = false;
+        rest.classList.add('over');
+        rest.querySelector('.rest-label').textContent = 'Rest over';
+        rest.querySelector('.rest-time').textContent = 'Next set!';
+        rest.querySelector('.rest-fill').style.width = '0%';
+        rest.querySelector('.rest-btns').hidden = true;
+      } else { rest.hidden = true; rest.classList.remove('over'); }
+    }
+    document.documentElement.classList.toggle('rest-on', !rest.hidden);
+    document.documentElement.classList.toggle('livebar-on', !liveBar.hidden);
+  }
+  function onTick() {
+    const w = live();
+    const el = root && root.querySelector('#lv-elapsed');
+    if (el && w) el.textContent = clock((Date.now() - w.startedAt) / 1000);
+    updateBars();
+    if (!needsTick()) syncTimers();
+  }
+  // Only tick (once a second) while it's worth it: the screen is on, and you're on the workout or resting.
+  const needsTick = () => {
+    const w = live();
+    return !!w && document.visibilityState === 'visible' && (curPage === 'workouts' || !!w.restEndsAt || Date.now() < flashUntil);
+  };
+  function syncTimers() {
+    if (needsTick()) { if (!tick) tick = setInterval(onTick, 1000); }
+    else if (tick) { clearInterval(tick); tick = null; }
+    updateBars();
+  }
+  // Called by app.js every time a page is shown.
+  function pageChanged(key) {
+    curPage = key;
+    document.documentElement.classList.toggle('live-on', !!live());
+    updateBars();
+    syncTimers();
+  }
+
+  return { render, refresh: () => { if (root) { draw(); drawLive(); } }, pageChanged };
 })();

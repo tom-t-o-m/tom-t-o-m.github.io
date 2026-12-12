@@ -500,10 +500,7 @@ button.chip:hover { filter: brightness(1.3); }
 .body-svg.photo .pm[fill="#13263A"]:hover { fill: #7FD6EE; fill-opacity: 0.22; stroke: #7FD6EE; stroke-opacity: 0.8; }
 .body-svg.photo .pm:not([stroke="#F2F7FB"]) { stroke: rgba(230, 255, 245, 0.4); }
 .body-svg.photo .pm:hover { filter: brightness(1.25); }
-/* A slow "breathing" rise and fall so the figure feels alive */
-.body-svg.photo .breathe { transform-box: fill-box; transform-origin: 50% 100%; animation: breathe 4.6s ease-in-out infinite; }
-@keyframes breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.006, 1.012); } }
-@media (prefers-reduced-motion: reduce) { .body-svg.photo .breathe { animation: none; } }
+
 
 /* Page title + model box stay at the top while the page scrolls (like Excel's "freeze top row") */
 .wo-frozen {
@@ -1143,6 +1140,124 @@ html[data-theme="samurai"] .fold > .fold-sum .card-title::before { display: none
   .amount-box .unit-select { max-width: 55%; }
   .myfoods-acts { width: 100%; }
   .myfoods-acts .btn-ghost { flex: 1 1 0; }
+}
+
+/* ---------- Routines and live workout ---------- */
+.live-card { display: flex; flex-direction: column; gap: 14px; }
+.routine-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.routine { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--cell-line); border-radius: 8px; background: var(--panel-2); }
+.routine-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.routine-name { font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-hi); }
+.routine-ex { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.routine-btns { display: flex; gap: 8px; flex: none; }
+.routine-btns .btn-ghost, .routine-btns .btn-primary { min-height: 40px; }
+.rt-list { display: flex; flex-direction: column; gap: 8px; }
+.rt-row { display: flex; align-items: center; gap: 10px; }
+.rt-ex { flex: 1 1 auto; min-width: 0; height: 40px; }
+.rt-sets { flex: none; }
+.rt-sets-n { min-width: 28px; text-align: right; color: var(--text-strong); font-size: 13px; }
+.rt-sets .kg-unit { padding: 0 6px 0 4px; }
+.rt-cardio { width: 132px; font-size: 12px; text-align: center; }
+.move-btns { display: flex; gap: 4px; flex: none; }
+.move-btns .icon-btn:disabled { opacity: 0.25; cursor: default; }
+.routine-offer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid rgba(var(--accent-rgb), 0.5); border-radius: 8px; background: rgba(var(--accent-rgb), 0.07); }
+.routine-offer > div:first-child { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 3px; color: var(--text-hi); }
+
+.lv-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
+.lv-title { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 220px; }
+.lv-badge { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--green); }
+.lv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(var(--green-rgb), 0.8); flex: none; }
+.lv-name { height: 40px; max-width: 320px; font-family: var(--display); font-weight: 700; letter-spacing: 0.06em; }
+.lv-stats { display: flex; gap: 22px; }
+.lv-stats > div { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.lv-stat { font-size: 22px; color: var(--text-hi); line-height: 1; }
+.lv-stat-l { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+
+.lv-ex { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--cell-line); border-radius: 8px; background: var(--panel-2); }
+.lv-ex.current { border-color: rgba(var(--green-rgb), 0.55); box-shadow: 0 0 0 1px rgba(var(--green-rgb), 0.18), 0 0 18px rgba(var(--green-rgb), 0.08); }
+.lv-ex-head { display: flex; align-items: center; gap: 10px; }
+.lv-ex-title { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0; border: none; background: none; text-align: left; cursor: pointer; color: inherit; }
+.lv-ex-name { font-family: var(--display); font-size: 16px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-hi); }
+.lv-ex-mus { font-size: 12px; }
+.lv-now, .lv-done-tag { flex: none; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.lv-now { color: var(--green); border: 1px solid rgba(var(--green-rgb), 0.6); background: rgba(var(--green-rgb), 0.12); }
+.lv-done-tag { color: var(--faint); border: 1px solid var(--line-2); }
+.lv-sets { display: flex; flex-direction: column; gap: 6px; }
+.lv-row { display: grid; justify-content: start; grid-template-columns: 30px 120px minmax(0, 200px) minmax(0, 170px) 48px; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; }
+.lv-row.timed { grid-template-columns: 30px 120px minmax(0, 378px) 48px; }
+.lv-short { display: none; }
+.lv-row.lv-cardio { grid-template-columns: 158px minmax(0, 200px) minmax(0, 170px) 48px; }
+.lv-headrow { padding-top: 0; padding-bottom: 0; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
+.lv-headrow span:last-child { text-align: center; }
+.lv-row .kg-box { min-width: 0; }
+.lv-row .kg-box input { flex: 1 1 auto; width: 0; min-width: 0; text-align: center; }
+.lv-n { color: var(--muted); text-align: center; }
+.lv-prev { font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-tick { width: 48px; height: 40px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--inset); color: var(--faint); font-size: 18px; font-weight: 700; cursor: pointer; }
+.lv-tick:hover { border-color: var(--green); color: var(--green); }
+.lv-row.done { background: rgba(var(--green-rgb), 0.10); }
+.lv-row.done .lv-tick { background: var(--green); border-color: var(--green); color: #04140B; box-shadow: 0 0 10px rgba(var(--green-rgb), 0.5); }
+.lv-row.done .kg-box { border-color: rgba(var(--green-rgb), 0.35); }
+.lv-ex-foot { display: flex; align-items: center; gap: 14px; }
+.lv-ex-foot .add-set { min-height: 40px; }
+.lv-add select { height: 44px; }
+.lv-actions .btn-primary { min-height: 48px; }
+
+/* Rest timer and "workout in progress" bars (fixed, on every page) */
+.rest-bar, .live-bar {
+  position: fixed; z-index: 55; left: 50%; transform: translateX(-50%);
+  width: min(560px, calc(100vw / var(--ui-scale, 0.7) - 32px));
+  display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; border-radius: 10px;
+  background: var(--panel-solid); border: 1px solid var(--line-2); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+}
+.rest-bar { bottom: 18px; height: 58px; overflow: hidden; border-color: rgba(var(--accent-rgb), 0.55); }
+.rest-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(var(--accent-rgb), 0.16); transition: width 1s linear; pointer-events: none; }
+.rest-label { position: relative; font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); }
+.rest-time { position: relative; font-size: 24px; color: var(--text-hi); }
+.rest-btns { position: relative; margin-left: auto; display: flex; gap: 6px; }
+.rest-btns button { min-width: 52px; height: 40px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--panel-solid); color: var(--text-hi); font-size: 13px; font-weight: 600; cursor: pointer; }
+.rest-bar.over { border-color: var(--green); animation: restflash 0.5s ease-in-out 6 alternate; }
+.rest-bar.over .rest-label, .rest-bar.over .rest-time { color: var(--green); }
+@keyframes restflash { from { background: var(--panel-solid); } to { background: color-mix(in srgb, var(--panel-solid) 72%, var(--green)); } }
+.live-bar { bottom: 18px; height: 48px; text-decoration: none; color: var(--text-hi); font-size: 13px; border-color: rgba(var(--green-rgb), 0.5); }
+.rest-on .live-bar { bottom: 84px; }
+.lb-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-go { flex: none; color: var(--green); font-weight: 600; }
+/* Room at the bottom of the page so the bars don't cover anything */
+.rest-on .main, .livebar-on .main { padding-bottom: 110px; }
+/* Battery: nothing animates during a workout */
+.live-on .ticker-track { animation: none !important; }
+@media (max-width: 700px) {
+  .rest-bar, .live-bar { width: auto; left: 8px; right: 8px; transform: none; }
+  .rest-bar { bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .live-bar { bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .rest-on .live-bar { bottom: calc(144px + env(safe-area-inset-bottom)); }
+  .rest-on .main, .livebar-on .main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+  .rest-btns button { min-width: 48px; height: 44px; }
+  #wo-live .log-actions { position: static !important; background: none !important; box-shadow: none !important; margin: 0 !important; padding: 0 !important; border: none !important; }
+  .routine { flex-wrap: wrap; }
+  .routine-btns { width: 100%; }
+  .routine-btns > * { flex: 1 1 0; }
+  .lv-stats { width: 100%; justify-content: space-between; }
+  .lv-stats > div { align-items: flex-start; }
+  .lv-name { max-width: none; }
+  .lv-ex { padding: 10px 8px; }
+  .lv-row { justify-content: stretch; grid-template-columns: 16px 46px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 5px; padding: 4px 2px; }
+  .lv-long { display: none; }
+  .lv-short { display: inline; }
+  .lv-row.timed { grid-template-columns: 16px 46px minmax(0, 1fr) 44px; }
+  .lv-row.lv-cardio { grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 44px; }
+  .lv-row .kg-box button { width: 28px; min-height: 42px; flex: none; }
+  /* During a workout, the live screen comes straight after the pinned model */
+  .live-on #view-workouts .page-head { order: -2; }
+  .live-on #view-workouts .model-stage { order: -1; }
+  .live-on #view-workouts #wo-live { order: 0; }
+  .live-on #view-workouts .model-info, .live-on #view-workouts .pb-panel, .live-on #view-workouts .pb-ticker { order: 1; }
+  .lv-row .kg-unit { display: none; }
+  .lv-prev { font-size: 11px; }
+  .lv-tick { width: 44px; height: 44px; }
+  .rt-row { flex-wrap: wrap; }
+  .rt-ex { flex-basis: calc(100% - 54px); }
 }
 
 /* Measurements page */

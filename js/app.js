@@ -41,6 +41,8 @@
     }
     // Every time you switch page, start at the top of it.
     if (key !== current) { current = key; toTop(); }
+    // Live workout: show the rest timer / "workout in progress" bar on every page.
+    if (typeof WorkoutsPage !== 'undefined' && WorkoutsPage.pageChanged) WorkoutsPage.pageChanged(key);
   }
 
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
