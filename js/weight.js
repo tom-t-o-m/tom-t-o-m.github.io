@@ -105,6 +105,7 @@ const WeightPage = (() => {
       const btn = e.target.closest('[data-act]');
       if (!btn) return;
       if (btn.dataset.act === 'range') { state.range = btn.dataset.range; drawChart(); }
+      if (btn.dataset.act === 'proj') { Store.data.settings.showProjection = !projectionOn(); Store.save(); drawChart(); }
       if (btn.dataset.act === 'remove') {
         Store.data.weights = Store.data.weights.filter((w) => w.date !== btn.dataset.date);
         Store.save();
@@ -165,10 +166,21 @@ const WeightPage = (() => {
       ${changeCard(firstEver ? `All time · since ${U.esc(U.parseDate(firstEver.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))}` : 'All time', firstEver)}`;
   }
 
+  // Projection on or off. Until you choose, it's on for big screens and off on phones (where the chart is narrow).
+  function projectionOn() {
+    const saved = Store.data.settings.showProjection;
+    if (typeof saved === 'boolean') return saved;
+    return !(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
+  }
+
   function drawChart() {
-    const spans = { week: 6, month: 29, year: 364 };
-    const titles = { week: 'Last 7 days', month: 'Last 30 days', year: 'Last 12 months' };
     const today = U.today();
+    if (state.range === 'year') state.range = 'all';
+    // All time starts at your first weigh-in, so your data fills the whole chart.
+    const firstEver = sorted()[0];
+    const allSpan = firstEver ? Math.max(6, Math.round((U.parseDate(today) - U.parseDate(firstEver.date)) / 86400000)) : 6;
+    const spans = { week: 6, month: 29, all: allSpan };
+    const titles = { week: 'Last 7 days', month: 'Last 30 days', all: 'All time' };
     const span = spans[state.range];
     const from = U.addDays(today, -span);
     const dayIndex = (d) => Math.round((U.parseDate(d) - U.parseDate(from)) / 86400000);
@@ -185,13 +197,14 @@ const WeightPage = (() => {
       const slope = num / den;
       fit = { slope, at: (t) => my + slope * (t - mx) };
     }
-    // On the month and year views, carry the trend on for another 30 days.
+    // On the month and all-time views, carry the trend on for another 30 days.
     const AHEAD = 30;
-    const project = fit && state.range !== 'week';
+    const canProject = !!fit && state.range !== 'week';
+    const project = canProject && projectionOn();
     const total = span + (project ? AHEAD : 0);
 
     const toggle = `<div class="toggle" role="group" aria-label="Time range">
-      ${['week', 'month', 'year'].map((r) => `<button type="button" class="toggle-btn${state.range === r ? ' on' : ''}" aria-pressed="${state.range === r}" data-act="range" data-range="${r}">${r[0].toUpperCase() + r.slice(1)}</button>`).join('')}
+      ${[['week', 'Week'], ['month', 'Month'], ['all', 'All time']].map(([r, label]) => `<button type="button" class="toggle-btn${state.range === r ? ' on' : ''}" aria-pressed="${state.range === r}" data-act="range" data-range="${r}">${label}</button>`).join('')}
     </div>`;
 
     let sub = titles[state.range];
@@ -203,7 +216,7 @@ const WeightPage = (() => {
       const diff = last.kg - first.kg;
       if (shown.length > 1) sub += ` · <span class="mono" style="color:${changeColour(diff)}">${signed(diff)} kg</span>`;
 
-      const fitEnds = fit ? [fit.at(dayIndex(first.date)), fit.at(total)] : [];
+      const fitEnds = fit ? [fit.at(dayIndex(first.date)), fit.at(total)] : [];   // total = span when the projection is off
       let lo = Math.min(...shown.map((w) => w.kg), ...fitEnds), hi = Math.max(...shown.map((w) => w.kg), ...fitEnds);
       lo = Math.floor((lo - 0.3) * 2) / 2; hi = Math.ceil((hi + 0.3) * 2) / 2;
       if (hi - lo < 2) { const mid = (hi + lo) / 2; lo = Math.floor((mid - 1) * 2) / 2; hi = lo + 2; }
@@ -230,29 +243,34 @@ const WeightPage = (() => {
       const area = `${x(first).toFixed(1)},260 ${pts} ${x(last).toFixed(1)},260`;
       const ticks = [0, 1, 2, 3, 4].map((k) => (hi - ((hi - lo) * k) / 4).toFixed(1));
 
-      // Dots (with hover text). In the year view, only show them on hover-sized hit areas.
+      // Dots (with hover text). Smaller when there are lots of weigh-ins.
       const dots = shown.map((w) => {
         const tip = `${U.esc(U.niceDate(w.date))}: ${kgText(w.kg)} kg`;
-        return `<span class="wdot${state.range === 'year' ? ' small' : ''}" role="button" tabindex="0" style="left:${x(w) / 10}%; bottom:${((w.kg - lo) / (hi - lo)) * 100}%" data-tip="${tip}" aria-label="${tip}"></span>`;
+        return `<span class="wdot${shown.length > 45 ? ' small' : ''}" role="button" tabindex="0" style="left:${x(w) / 10}%; bottom:${((w.kg - lo) / (hi - lo)) * 100}%" data-tip="${tip}" aria-label="${tip}"></span>`;
       }).join('');
 
       // X labels
       const labels = [];
       const narrow = window.matchMedia && window.matchMedia('(max-width: 700px)').matches;   // phone: fewer, shorter labels so they don't overlap
-      if (state.range === 'year') {
+      const maxLabels = narrow ? 4 : 8;
+      if (state.range === 'all' && total > 100) {
+        // Long history: label the start of every month (or every few months), adding the year in January.
         const start = U.parseDate(from);
-        for (let m = 1; m <= 13; m += narrow ? 2 : 1) {
+        const months = Math.ceil(total / 30.4) + 1;
+        const stepM = Math.max(1, Math.ceil(months / maxLabels));
+        for (let m = 1; m <= months; m += stepM) {
           const d = new Date(start.getFullYear(), start.getMonth() + m, 1);
           const idx = dayIndex(U.dateStr(d));
-          if (idx >= 0 && idx <= total) labels.push({ left: (idx / total) * 100, text: d.toLocaleDateString('en-GB', { month: 'short' }) });
+          const opts = d.getMonth() === 0 || total > 400 ? { month: 'short', year: '2-digit' } : { month: 'short' };
+          if (idx >= 0 && idx <= total) labels.push({ left: (idx / total) * 100, text: d.toLocaleDateString('en-GB', opts) });
         }
       } else {
-        const step = state.range === 'week' ? (narrow ? 2 : 1) : (narrow ? 10 : 5);
+        const step = state.range === 'week' ? (narrow ? 2 : 1) : state.range === 'month' ? (narrow ? 10 : 5) : Math.max(1, Math.ceil(total / maxLabels));
         for (let k = 0; k <= total; k += step) {
           const d = U.parseDate(U.addDays(from, k));
           labels.push({
             left: (k / total) * 100,
-            text: state.range === 'week' ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+            text: state.range === 'week' && total <= 6 ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
           });
         }
       }
@@ -291,6 +309,8 @@ const WeightPage = (() => {
             <span><span class="line-key" style="border-top:2px dashed var(--green)"></span>Line of best fit</span>
             ${project ? `<span><span class="line-key" style="border-top:2px dotted rgba(var(--green-rgb),0.7)"></span>Projection if you stay on this trend</span>` : ''}
           </div>` : ''}
+          ${canProject ? `<button type="button" class="proj-switch${project ? ' on' : ''}" role="switch" aria-checked="${project}" data-act="proj">
+            <span class="proj-knob" aria-hidden="true"></span>Show next 30 days</button>` : ''}
         </div>
         ${toggle}
       </div>

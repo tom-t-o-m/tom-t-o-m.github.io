@@ -9,6 +9,11 @@
     measure: { el: '#view-measure', render: (el) => MeasurePage.render(el), refresh: () => MeasurePage.refresh() }
   };
   const rendered = {};
+  let current = null;
+  const toTop = () => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    const main = document.querySelector('.main'); if (main) main.scrollTop = 0;
+  };
 
   function comingSoon(el, name) {
     el.innerHTML = `<div class="page-head"><h1 class="page-title">${name}</h1></div>
@@ -16,8 +21,9 @@
   }
 
   function show() {
-    let key = (location.hash || '#food').slice(1);
-    if (!pages[key]) key = 'food';
+    // The app opens on Bodyweight unless the address already names a page.
+    let key = (location.hash || '#weight').slice(1);
+    if (!pages[key]) key = 'weight';
     Object.entries(pages).forEach(([k, p]) => { document.querySelector(p.el).hidden = k !== key; });
     document.querySelectorAll('.nav-link').forEach((a) => {
       const on = a.dataset.view === key;
@@ -33,9 +39,17 @@
     } else if (page.refresh) {
       page.refresh();
     }
+    // Every time you switch page, start at the top of it.
+    if (key !== current) { current = key; toTop(); }
   }
 
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.addEventListener('hashchange', show);
+  // Tapping the page you're already on takes you back to its top.
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('.nav-link');
+    if (link && link.dataset.view === current) toTop();
+  });
 
   document.getElementById('storageWarning').hidden = Store.storageOk;
   // Display size (how zoomed in the whole app is). Small is about the same as 70% browser zoom.

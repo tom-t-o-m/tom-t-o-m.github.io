@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the phone so it opens without signal.
 // It always tries the internet first (so updates arrive), and falls back to the saved copy when offline.
 // Your data is not stored here: it lives in the browser's own storage.
-const CACHE = 'my-tracker-v22';
+const CACHE = 'my-tracker-v25';
 const CORE = [
   './', './index.html', './style.css', './manifest.json',
   './js/util.js', './js/store.js', './js/foods.js', './js/rationbook.js', './js/food.js', './js/shopping.js',
