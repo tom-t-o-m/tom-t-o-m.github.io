@@ -169,6 +169,48 @@
   moreBtn.addEventListener('click', () => drawInstallCheck());
   drawInstallCheck();
 
+  // "Check for updates" (under More). The app always opens the copy saved on the device;
+  // only this button downloads a newer version.
+  const updateBtn = document.getElementById('updateBtn');
+  const updateNote = document.getElementById('updateNote');
+  async function showVersion() {
+    try {
+      const r = await fetch('version.json');
+      const v = r.ok ? (await r.json()).version : null;
+      if (v) updateNote.textContent = `Using version ${v}, saved on this device. Updates only download when you press below.`;
+    } catch (err) { /* opened from a file */ }
+  }
+  function askWorker(msg) {
+    return new Promise((resolve, reject) => {
+      const ch = new MessageChannel();
+      const timer = setTimeout(() => reject(new Error('no answer')), 60000);
+      ch.port1.onmessage = (e) => { clearTimeout(timer); resolve(e.data); };
+      navigator.serviceWorker.controller.postMessage(msg, [ch.port2]);
+    });
+  }
+  updateBtn.addEventListener('click', async () => {
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) { location.reload(); return; }
+    if (!navigator.onLine) { updateNote.textContent = 'You\u2019re offline. Connect to the internet and try again.'; return; }
+    updateBtn.disabled = true; updateBtn.textContent = 'Checking…';
+    try {
+      const res = await askWorker({ type: 'check-update' });
+      if (res.status === 'updated') {
+        updateNote.textContent = `Updated to version ${res.version}. Reloading…`;
+        setTimeout(() => location.reload(), 600);
+        return;
+      }
+      updateNote.textContent = res.status === 'current'
+        ? `You\u2019re up to date (version ${res.version}).`
+        : 'Couldn\u2019t update just now, so nothing changed. Try again in a few minutes.';
+    } catch (err) {
+      updateNote.textContent = 'Couldn\u2019t update just now, so nothing changed. Try again in a few minutes.';
+    }
+    updateBtn.disabled = false; updateBtn.textContent = 'Check for updates';
+  });
+  moreBtn.addEventListener('click', showVersion);
+  document.getElementById('settingsBtn').addEventListener('click', showVersion);
+  showVersion();
+
   // Ask the phone to keep this app's saved data, so Android doesn't clear it to free up space.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
