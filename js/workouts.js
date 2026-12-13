@@ -543,6 +543,14 @@ const WorkoutsPage = (() => {
       p.setAttribute('stroke-width', pal.sw);
       p.style.filter = pal.glow;
     });
+    // Pose clips: a double-biceps flex when the biceps light up as a main muscle, a chest pose for the chest.
+    // Not in the weekly check (nothing selected), only when you look at an exercise, workout or muscle.
+    let poseName = null;
+    if (!idle) {
+      if (lv.biceps === 'main') poseName = 'biceps';
+      else if (lv.chest === 'main') poseName = 'chest';
+    }
+    BodyModel.pose(poseName, String(showing) + (showing === 'live' ? ':' + currentIndex() : ''));
     $('#wo-mode').textContent = mode;
     $('#wo-mode').style.color = modeColour;
     $('#wo-title').textContent = title;

@@ -1,6 +1,6 @@
 /* ---------- Fonts saved on this computer (optional) ----------
    If the font files are in the "fonts" folder, the app uses them and works fully offline.
-   If not, it falls back to loading them from Google Fonts as before. See fonts/README.txt. */
+   If not, it falls back to loading them from Google Fonts as before. (No font files are included at the moment.) */
 @font-face { font-family: 'Special Elite Offline'; src: local('Special Elite'), url('fonts/SpecialElite-Regular.ttf'); }
 @font-face { font-family: 'Rock Salt Offline'; src: local('Rock Salt'), url('fonts/RockSalt-Regular.ttf'); }
 @font-face { font-family: 'Stardos Stencil Offline'; font-weight: 700; src: local('Stardos Stencil Bold'), url('fonts/StardosStencil-Bold.ttf'); }
@@ -495,6 +495,11 @@ button.chip:hover { filter: brightness(1.3); }
 /* Front figure: a picture with see-through glowing muscles on top */
 .body-svg.photo { overflow: visible; }
 .body-svg.photo .pf-img { mix-blend-mode: lighten; }
+.body-svg.photo .pf-fo { opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }
+.body-svg.photo .pf-vid { display: block; width: 100%; height: 100%; object-fit: fill; mix-blend-mode: lighten; }
+.body-svg.photo .pm-layer { transition: opacity 0.3s ease; }
+.body-svg.photo.posing .pf-fo { opacity: 1; }
+.body-svg.photo.posing .pm-layer { opacity: 0; pointer-events: none; }
 .body-svg.photo .pm { fill-opacity: 0.5; mix-blend-mode: screen; stroke-width: 1; stroke-opacity: 0.6; vector-effect: non-scaling-stroke; }
 .body-svg.photo .pm[fill="#13263A"] { fill-opacity: 0; stroke-opacity: 0; }          /* not in use: leave the body as it is */
 .body-svg.photo .pm[fill="#13263A"]:hover { fill: #7FD6EE; fill-opacity: 0.22; stroke: #7FD6EE; stroke-opacity: 0.8; }
