@@ -1,5 +1,5 @@
 {
- "version": 36,
+ "version": 37,
  "files": [
   "./",
   "./index.html",
@@ -50,6 +50,8 @@
   "./icons/seal-128.png",
   "./assets/model/figure-front-3.jpg",
   "./assets/model/pose-biceps-2.webm",
-  "./assets/model/pose-chest-2.webm"
+  "./assets/model/pose-chest-2.webm",
+  "./assets/model/figure-back-1.jpg",
+  "./assets/model/pose-abs-1.webm"
  ]
 }

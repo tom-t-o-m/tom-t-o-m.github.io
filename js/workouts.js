@@ -289,7 +289,7 @@ const WorkoutsPage = (() => {
   // Draw the two figures.
   function drawFigures() {
     $('#wo-fig-front').innerHTML = `${BodyModel.photoFront()}<figcaption>Front</figcaption>`;
-    $('#wo-fig-back').innerHTML = `${BodyModel.svg('back', 'relaxed')}<figcaption>Back</figcaption>`;
+    $('#wo-fig-back').innerHTML = `${BodyModel.photoBack()}<figcaption>Back</figcaption>`;
   }
 
   function draw() {
@@ -543,12 +543,13 @@ const WorkoutsPage = (() => {
       p.setAttribute('stroke-width', pal.sw);
       p.style.filter = pal.glow;
     });
-    // Pose clips: a double-biceps flex when the biceps light up as a main muscle, a chest pose for the chest.
+    // Pose clips: a double-biceps flex when the biceps light up as a main muscle, a chest pose for the chest, an abs flex for the abs.
     // Not in the weekly check (nothing selected), only when you look at an exercise, workout or muscle.
     let poseName = null;
     if (!idle) {
       if (lv.biceps === 'main') poseName = 'biceps';
       else if (lv.chest === 'main') poseName = 'chest';
+      else if (lv.abs === 'main') poseName = 'abs';
     }
     BodyModel.pose(poseName, String(showing) + (showing === 'live' ? ':' + currentIndex() : ''));
     $('#wo-mode').textContent = mode;
