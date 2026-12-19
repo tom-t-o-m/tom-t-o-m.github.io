@@ -153,6 +153,7 @@ const TrackerPage = (() => {
       else if (act === 'day') { FoodPage.setDate(btn.dataset.date); location.hash = '#food'; }
       else if (act === 'kcal-range') { state.kcalRange = btn.dataset.range; draw(); }
       else if (act === 'protein-range') { state.proteinRange = btn.dataset.range; draw(); }
+      else if (act === 'toggle-goals') { state.showGoals = !state.showGoals; draw(); if (state.showGoals) { const i = $('#tr-goal-kcal'); if (i) i.focus(); } }
     });
     // Phone: swipe the calendar left/right to change month (right = back in time).
     let swipe = null;
@@ -210,19 +211,28 @@ const TrackerPage = (() => {
         : `<div class="stat-value faint">—</div><div class="stat-sub">No food logged yet</div>`}
       </div>`;
 
-    $('#tr-summary').innerHTML = `
-      <div class="card stat">
-        <div class="stat-label">Daily goals</div>
-        <div class="goal-inputs">
+    // Your goals: one line you can open to edit, so the page leads with how you're doing.
+    const goalsRow = `
+      <div class="card tr-goals">
+        <div class="tr-goals-line">
+          <span class="stat-label">Daily goals</span>
+          <span class="tr-goals-vals">${U.kcal(goals.kcal)} kcal · ${U.grams(goals.protein)} g protein</span>
+          <button type="button" class="link-btn" data-act="toggle-goals" aria-expanded="${!!state.showGoals}">${state.showGoals ? 'Done' : 'Edit goals ▸'}</button>
+        </div>
+        ${state.showGoals ? `<div class="goal-inputs">
           <div class="field"><label class="label" for="tr-goal-kcal">Calories</label>
             <input class="input mono goal-input" id="tr-goal-kcal" type="text" inputmode="decimal" value="${goals.kcal}"></div>
           <div class="field"><label class="label" for="tr-goal-protein">Protein (g)</label>
             <input class="input mono goal-input" id="tr-goal-protein" type="text" inputmode="decimal" value="${goals.protein}"></div>
-        </div>
-      </div>
+        </div>` : ''}
+      </div>`;
+
+    $('#tr-summary').classList.add('tr-summary');
+    $('#tr-summary').innerHTML = `
       ${card(`Last 7 days · ${U.esc(U.niceDate(last7[0]).replace(/^\w+ /, ''))}–${U.esc(U.niceDate(last7[6]).replace(/^\w+ /, ''))}`, w, `avg ${U.kcal(w.avg)} kcal/day`)}
       ${card(isThisMonth ? `${U.esc(monthName(state.month).split(' ')[0])} so far` : U.esc(monthName(state.month)), m,
-        `${m.logged} logged, ${m.est} estimated, ${m.onTarget} on target`)}`;
+        `${m.logged} logged, ${m.est} estimated, ${m.onTarget} on target`)}
+      ${goalsRow}`;
   }
 
   function drawCalendar(cache) {

@@ -572,7 +572,11 @@ const FoodPage = (() => {
 
   function updateAddButton() {
     const btn = $('#fd-add');
-    if (btn) btn.disabled = !(state.selected && amountNow().grams > 0);
+    if (!btn) return;
+    const ready = !!(state.selected && amountNow().grams > 0);
+    btn.disabled = !ready;
+    // Say why it's switched off, so it doesn't just look broken.
+    btn.textContent = ready ? 'Add' : (state.selected ? 'Enter an amount' : 'Pick a food first');
   }
 
   function renderForm() {

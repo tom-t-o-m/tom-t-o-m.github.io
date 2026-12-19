@@ -543,15 +543,16 @@ const WorkoutsPage = (() => {
       p.setAttribute('stroke-width', pal.sw);
       p.style.filter = pal.glow;
     });
-    // Pose clips: a double-biceps flex when the biceps light up as a main muscle, a chest pose for the chest, an abs flex for the abs.
-    // Not in the weekly check (nothing selected), only when you look at an exercise, workout or muscle.
-    let poseName = null;
+    // Pose clips, when you look at an exercise, workout or muscle (not in the weekly check).
+    // Front figure: biceps flex, then chest, abs, quads, whichever is a main muscle first.
+    // Back figure: a rear double-biceps when the lats, traps or lower back are a main muscle.
+    const poses = [];
     if (!idle) {
-      if (lv.biceps === 'main') poseName = 'biceps';
-      else if (lv.chest === 'main') poseName = 'chest';
-      else if (lv.abs === 'main') poseName = 'abs';
+      const front = ['biceps', 'chest', 'abs', 'quads'].find((m) => lv[m] === 'main');
+      if (front) poses.push(front);
+      if (['lats', 'traps', 'lowerback'].some((m) => lv[m] === 'main')) poses.push('back');
     }
-    BodyModel.pose(poseName, String(showing) + (showing === 'live' ? ':' + currentIndex() : ''));
+    BodyModel.pose(poses, String(showing) + (showing === 'live' ? ':' + currentIndex() : ''));
     $('#wo-mode').textContent = mode;
     $('#wo-mode').style.color = modeColour;
     $('#wo-title').textContent = title;

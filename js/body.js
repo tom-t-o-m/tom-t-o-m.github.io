@@ -237,13 +237,19 @@ const BodyModel = (() => {
 
   // Pose clips (short videos that start and end on the standing pose). They play once, then fade back to the still image.
   // WebM (VP9) for Android/Chrome, MP4 as a fallback for browsers that can't play WebM.
-  const POSE_CLIPS = { biceps: 'assets/model/pose-biceps-2', chest: 'assets/model/pose-chest-2', abs: 'assets/model/pose-abs-1' };
+  const POSE_CLIPS = {
+    biceps: { src: 'assets/model/pose-biceps-2', view: 'front' },
+    chest: { src: 'assets/model/pose-chest-2', view: 'front' },
+    abs: { src: 'assets/model/pose-abs-1', view: 'front' },
+    quads: { src: 'assets/model/pose-quads-1', view: 'front' },
+    back: { src: 'assets/model/pose-back-1', view: 'back' }    // rear double-biceps, on the back figure
+  };
   const IMG_W = 756, IMG_H = 1344;
   const VIEW = '0 60 756 1284';    // the part of the image shown: full width, so flexed arms in the pose clips aren't cut off
 
   const PHOTOS = {
     front: { img: 'assets/model/figure-front-3.jpg', shapes: PHOTO_FRONT, label: 'front', clips: true },
-    back: { img: 'assets/model/figure-back-1.jpg', shapes: PHOTO_BACK, label: 'back', clips: false }
+    back: { img: 'assets/model/figure-back-1.jpg', shapes: PHOTO_BACK, label: 'back', clips: true }
   };
   function photo(view) {
     const P = PHOTOS[view], id = 'p' + view[0] + '-';   // ids must be unique, as both figures sit on the page together
@@ -269,24 +275,29 @@ const BodyModel = (() => {
   const photoFront = () => photo('front');
   const photoBack = () => photo('back');
 
-  // Play a pose clip on the front figure. `pose` is 'biceps', 'chest', 'abs' or null; `key` says what's being shown,
-  // so the same selection doesn't replay every time the page redraws.
-  let poseKey = null, poseTimer = null;
-  function pose(name, key) {
-    const k = name ? name + '|' + key : null;
-    if (k === poseKey) return;
-    poseKey = k;
-    clearTimeout(poseTimer);
-    if (!name || !POSE_CLIPS[name]) return;
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    // Wait a moment so quickly moving the mouse over a list doesn't start a clip for every row.
-    poseTimer = setTimeout(() => playClip(name), 250);
+  // Play pose clips. `names` is a list such as ['quads', 'back']: at most one clip per figure (front and back
+  // can play together). `key` says what's being shown, so the same selection doesn't replay every redraw.
+  const poseKey = { front: null, back: null }, poseTimer = { front: null, back: null };
+  function pose(names, key) {
+    if (!Array.isArray(names)) names = names ? [names] : [];
+    ['front', 'back'].forEach((view) => {
+      const name = names.find((n) => POSE_CLIPS[n] && POSE_CLIPS[n].view === view) || null;
+      const k = name ? name + '|' + key : null;
+      if (k === poseKey[view]) return;
+      poseKey[view] = k;
+      clearTimeout(poseTimer[view]);
+      if (!name) return;
+      if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      // Wait a moment so quickly moving the mouse over a list doesn't start a clip for every row.
+      poseTimer[view] = setTimeout(() => playClip(name), 250);
+    });
   }
   function playClip(name) {
-    const svg = document.querySelector('#wo-fig-front .body-svg.photo');
+    const clip = POSE_CLIPS[name];
+    const svg = document.querySelector(`#wo-fig-${clip.view} .body-svg.photo`);
     const vid = svg && svg.querySelector('.pf-vid');
     if (!vid || document.visibilityState !== 'visible') return;
-    const src = POSE_CLIPS[name] + (vid.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4');
+    const src = clip.src + (vid.canPlayType('video/webm; codecs="vp9"') ? '.webm' : '.mp4');
     if (vid.dataset.clip !== name) { vid.dataset.clip = name; vid.src = src; }
     const done = () => { svg.classList.remove('posing'); };
     vid.onended = done;

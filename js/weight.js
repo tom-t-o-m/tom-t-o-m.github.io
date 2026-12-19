@@ -30,23 +30,24 @@ const WeightPage = (() => {
     root = el;
     root.innerHTML = `
       <div class="page-head"><h1 class="page-title" id="wt-title"></h1></div>
-      <section class="summary-grid" aria-label="Summary" id="wt-summary"></section>
+      <section class="card wt-add" aria-labelledby="wtadd-h">
+        <h2 id="wtadd-h" class="card-title">Log a weigh-in</h2>
+        <form class="add-row" id="wt-form" autocomplete="off">
+          <div class="field"><label class="label" for="wt-date">Date</label>
+            <input class="input mono date-input" id="wt-date" type="date"></div>
+          <div class="field"><label class="label" for="wt-kg">Weight (kg)</label>
+            <input class="input mono" id="wt-kg" type="text" inputmode="decimal" placeholder="0.0"></div>
+          <button type="submit" class="btn-primary">Add</button>
+        </form>
+        <div class="status error" id="wt-msg" role="status"></div>
+      </section>
+      <section class="summary-grid wt-summary" aria-label="Summary" id="wt-summary"></section>
       <section class="card" aria-labelledby="wchart-h" id="wt-chart"></section>
       <section class="card" aria-labelledby="wtbl-h">
-        <div class="section-head" style="align-items:flex-end">
-          <div style="display:flex; flex-direction:column; gap:4px">
-            <h2 id="wtbl-h" class="card-title">All weigh-ins</h2>
-            <div class="muted" style="font-size:13px" id="wt-count"></div>
-          </div>
-          <form class="add-row" id="wt-form" autocomplete="off" style="gap:10px">
-            <div class="field"><label class="label" for="wt-date">Date</label>
-              <input class="input mono date-input" id="wt-date" type="date"></div>
-            <div class="field"><label class="label" for="wt-kg">Weight (kg)</label>
-              <input class="input mono" id="wt-kg" type="text" inputmode="decimal" placeholder="0.0" style="width:120px"></div>
-            <button type="submit" class="btn-primary">Add</button>
-          </form>
+        <div style="display:flex; flex-direction:column; gap:4px">
+          <h2 id="wtbl-h" class="card-title">All weigh-ins</h2>
+          <div class="muted" style="font-size:13px" id="wt-count"></div>
         </div>
-        <div class="status error" id="wt-msg" role="status"></div>
         <div id="wt-table"></div>
       </section>`;
 
@@ -152,7 +153,7 @@ const WeightPage = (() => {
     const firstEver = list[0];
 
     $('#wt-summary').innerHTML = `
-      <div class="card stat">
+      <div class="card stat wt-latest">
         <div class="stat-label">Latest weigh-in${latest ? ' · ' + U.esc(U.niceDate(latest.date)) : ''}</div>
         ${latest
           ? `<div class="stat-value glow">${kgText(latest.kg)} <span class="unit">kg · BMI ${bmi(latest.kg)}</span></div>`
